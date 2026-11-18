@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Jupyter / Notebooks
+.ipynb_checkpoints/
+
+# Large Media / Temp Uploads
+uploads/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.ts
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
