@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
 {% block title %}MediaSpec IQ | Simulator Storage &amp; Migrasi{% endblock %}
 
 {% block content %}
@@ -55,7 +56,9 @@
   </div>
 
   <div style="margin-top:16px;">
-    <button type="button" id="run-sim-btn" class="btn-primary">Hitung Proyeksi Migrasi</button>
+    <button type="button" id="run-sim-btn" class="btn-primary">
+      {{ svg_icon('drive', 17) }}<span>Hitung Proyeksi Migrasi</span>
+    </button>
   </div>
 </section>
 

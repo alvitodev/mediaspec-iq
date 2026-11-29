@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
 {% block title %}MediaSpec IQ | ML &amp; Benchmarks Lab{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <h1>Laboratorium ML &amp; Eksplorasi Dataset</h1>
-  <p class="page-subtitle">Ringkasan dataset multi-sumber legal (Internet Archive API dan eksperimen benchmark ffmpeg/ffprobe) beserta hasil evaluasi model Regresi dan K-Means.</p>
+  <p class="page-subtitle">Ringkasan dataset multi-sumber legal (Internet Archive API dan eksperimen benchmark lokal ffmpeg/ffprobe) beserta evaluasi model Regresi dan K-Means.</p>
 </section>
 
 <section class="grid-3" aria-label="Metrik Evaluasi Model">
@@ -76,7 +77,9 @@
     </div>
   </div>
   <div style="margin-top:14px;">
-    <button type="button" id="run-estimator-btn" class="btn-primary">Hitung Estimasi Lintas Codec</button>
+    <button type="button" id="run-estimator-btn" class="btn-primary">
+      {{ svg_icon('chart', 17) }}<span>Hitung Estimasi Lintas Codec</span>
+    </button>
   </div>
   <div id="estimator-output" class="oled-box" style="margin-top:14px;">Tekan tombol di atas untuk melihat perbandingan ukuran prediksi H.264, HEVC, VP9, dan AV1.</div>
 </section>

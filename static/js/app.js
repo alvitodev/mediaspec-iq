@@ -1,12 +1,13 @@
 (() => {
   // 1. Theme Toggle (Light Chassis / Dark Rack)
   const themeBtn = document.getElementById("theme-toggle-btn");
+  const themeLabel = document.getElementById("theme-label-text");
   const rootEl = document.documentElement;
   const applyTheme = (mode) => {
     rootEl.setAttribute("data-theme", mode);
     localStorage.setItem("mediaspec_theme", mode);
-    if (themeBtn) {
-      themeBtn.textContent = mode === "dark" ? "Mode Terang" : "Mode Gelap";
+    if (themeBtn && themeLabel) {
+      themeLabel.textContent = mode === "dark" ? "Mode Terang" : "Mode Gelap";
       themeBtn.setAttribute("aria-pressed", mode === "dark" ? "true" : "false");
     }
   };
@@ -28,12 +29,13 @@
     });
   }
 
-  // Helper: HTML escape
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // 2. Analyzer Page Logic
   const deviceSummary = document.getElementById("device-summary");
   const codecChipRow = document.getElementById("codec-chip-row");
+  const compactBadge = document.getElementById("telemetry-compact-badge");
   let liveBrowserCaps = { userAgent: navigator.userAgent, h264: {}, hevc: {}, vp9: {}, av1: {}, hdr: false, audio: {} };
   let measuredMbps = null;
 
@@ -89,8 +91,9 @@
       audio: audioCaps,
     };
 
-    const netText = measuredMbps ? `${measuredMbps.toFixed(1)} Mbps` : "Belum diuji";
+    const netText = measuredMbps ? `${measuredMbps.toFixed(2)} Mbps` : "Belum diuji";
     deviceSummary.textContent = `Layar: ${window.screen.width}x${window.screen.height} | GPU: ${gpuName.slice(0, 42)} | Jaringan: ${netText}`;
+    if (compactBadge) compactBadge.textContent = `Jaringan: ${netText}`;
 
     const mkChip = (label, res) => {
       if (!res.supported) return `<span class="status-chip status-fail">${label}: TIDAK DIDUKUNG</span>`;
@@ -110,26 +113,31 @@
 
   scanBrowserCapabilities();
 
-  // Speedtest button
+  // Real WAN Speedtest (Cloudflare Edge)
   const speedBtn = document.getElementById("run-speedtest-btn");
   const bwInput = document.getElementById("bandwidth-input");
+  const speedNote = document.getElementById("speedtest-status-note");
   if (speedBtn) {
     speedBtn.addEventListener("click", async () => {
       speedBtn.disabled = true;
-      speedBtn.textContent = "Mengukur...";
+      const origHtml = speedBtn.innerHTML;
+      speedBtn.textContent = "Mengukur ke Cloudflare...";
+      if (speedNote) speedNote.textContent = "Mengunduh sampel 3 MB dari Cloudflare Edge...";
       try {
-        const t0 = performance.now();
-        const resp = await fetch(`/api/speedtest-payload?t=${Date.now()}`, { cache: "no-store" });
-        const buf = await resp.arrayBuffer();
-        const dt = Math.max(0.01, (performance.now() - t0) / 1000);
-        measuredMbps = (buf.byteLength * 8) / (dt * 1_000_000);
+        const resp = await fetch("/api/speedtest", { method: "POST" });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Gagal menguji koneksi.");
+        measuredMbps = Number(data.download_mbps);
         if (bwInput) bwInput.value = measuredMbps.toFixed(1);
+        if (speedNote) {
+          speedNote.textContent = `Hasil nyata (${data.provider}): ${data.download_mbps} Mbps | Latensi: ${data.latency_ms} ms`;
+        }
         await scanBrowserCapabilities();
       } catch (err) {
-        if (deviceSummary) deviceSummary.textContent = `Gagal mengukur speedtest: ${err.message}`;
+        if (speedNote) speedNote.textContent = err.message;
       } finally {
         speedBtn.disabled = false;
-        speedBtn.textContent = "Uji Speedtest";
+        speedBtn.innerHTML = origHtml;
       }
     });
   }
@@ -178,14 +186,27 @@
     });
   }
 
-  // Input Mode Tabs
-  let currentMode = "mediainfo";
+  // Device Cards Selection (Step 2)
+  const targetProfileInput = document.getElementById("target-profile-value");
+  document.querySelectorAll(".device-card[data-profile]").forEach((card) => {
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".device-card[data-profile]").forEach((c) => c.setAttribute("aria-pressed", "false"));
+      card.setAttribute("aria-pressed", "true");
+      if (targetProfileInput) targetProfileInput.value = card.getAttribute("data-profile");
+    });
+  });
+
+  // Input Mode Tabs (Step 1)
+  let currentMode = "local_file";
+  const localPanel = document.getElementById("local-path-panel");
   const textPanel = document.getElementById("text-input-panel");
   const manualPanel = document.getElementById("manual-input-panel");
+  const localPathInput = document.getElementById("local-path-input");
   const textArea = document.getElementById("media-text-input");
   const inputLabel = document.getElementById("media-input-label");
   const nfoUpload = document.getElementById("nfo-file-input");
   const fillSampleBtn = document.getElementById("fill-sample-btn");
+  const fillLocalSampleBtn = document.getElementById("fill-local-sample-btn");
 
   const modeMeta = {
     mediainfo: "Tempel laporan teks MediaInfo atau unggah berkas .nfo dari komputermu:",
@@ -201,16 +222,19 @@
         b.classList.toggle("is-active", active);
         b.setAttribute("aria-selected", active ? "true" : "false");
       });
-      if (currentMode === "manual") {
-        textPanel.classList.add("hidden");
-        manualPanel.classList.remove("hidden");
-      } else {
-        manualPanel.classList.add("hidden");
-        textPanel.classList.remove("hidden");
-        inputLabel.textContent = modeMeta[currentMode] || "";
-      }
+      localPanel.classList.toggle("hidden", currentMode !== "local_file");
+      manualPanel.classList.toggle("hidden", currentMode !== "manual");
+      const showText = currentMode === "mediainfo" || currentMode === "filename" || currentMode === "ffprobe";
+      textPanel.classList.toggle("hidden", !showText);
+      if (showText && inputLabel) inputLabel.textContent = modeMeta[currentMode] || "";
     });
   });
+
+  if (fillLocalSampleBtn && localPathInput) {
+    fillLocalSampleBtn.addEventListener("click", () => {
+      localPathInput.value = "static/samples/sample_hevc.mp4";
+    });
+  }
 
   if (nfoUpload && textArea) {
     nfoUpload.addEventListener("change", (e) => {
@@ -258,6 +282,55 @@
     });
   }
 
+  // Render single analysis item into Step 3 detail view
+  const renderItemDetail = (item) => {
+    const sp = item.spec;
+    const ev = item.evaluation;
+    const ml = item.ml;
+
+    const cls = ev.verdict_code === "DIRECT_PLAY" ? "status-pass" : ev.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
+    document.getElementById("verdict-badge-wrap").innerHTML = `<span class="status-chip ${cls}">${esc(ev.verdict_label)}</span>`;
+    document.getElementById("verdict-headline").textContent = `${sp.title} pada ${item.profile}`;
+    document.getElementById("score-text").textContent = `Skor: ${ev.compat_score}/100`;
+    document.getElementById("score-bar-fill").style.width = `${ev.compat_score}%`;
+
+    const chip = (ok, yesTxt, noTxt) =>
+      `<span class="status-chip ${ok ? "status-pass" : "status-fail"}">${ok ? yesTxt : noTxt}</span>`;
+
+    document.getElementById("tile-video-val").textContent = `${sp.video_codec} ${sp.bit_depth}-bit (${sp.resolution_label}, ${sp.hdr_format || "SDR"})`;
+    document.getElementById("tile-video-chip").innerHTML = chip(ev.checks.video_ok && ev.checks.hdr_ok, "DIDUKUNG", !ev.checks.video_ok ? "TIDAK COCOK" : "PERLU TONE-MAP");
+
+    document.getElementById("tile-audio-val").textContent = `${sp.audio_profile || sp.audio_codec} (${sp.audio_channels || "2.0"})`;
+    document.getElementById("tile-audio-chip").innerHTML = chip(ev.checks.audio_ok, "NATIVE", "PERLU KONVERSI");
+
+    const subText = sp.subtitle_tracks?.length ? sp.subtitle_tracks.join(", ") : sp.subtitle_format;
+    document.getElementById("tile-sub-val").textContent = `Sub: ${subText} | .${sp.container}`;
+    document.getElementById("tile-sub-chip").innerHTML = chip(ev.checks.subtitle_ok && ev.checks.container_ok, "AMAN", "PERLU FIX");
+
+    const bwText = ev.video_mbps ? `${ev.video_mbps} Mbps` : "Estimasi ML";
+    document.getElementById("tile-net-val").textContent = `${bwText} (butuh ${ev.required_mbps || "-"} Mbps)`;
+    document.getElementById("tile-net-chip").innerHTML = chip(ev.checks.bandwidth_ok, "CUKUP", "RISIKO BUFFERING");
+
+    const issuesUl = document.getElementById("verdict-issues");
+    issuesUl.innerHTML = ev.issues.length
+      ? ev.issues.map((i) => `<li>${esc(i)}</li>`).join("")
+      : "<li>Tidak ditemukan kendala kompatibilitas pada target perangkat yang dipilih.</li>";
+
+    const mlCls = ev.checks.bandwidth_ok ? "status-pass" : "status-fail";
+    document.getElementById("ml-badge-wrap").innerHTML = `<span class="status-chip ${mlCls}">${esc(ml.efficiency_label)}</span>`;
+    document.getElementById("ml-details").textContent = [
+      `Kluster Profil : ${ml.cluster_label || "N/A"}`,
+      `Bitrate Video  : ${ev.video_mbps ? ev.video_mbps + " Mbps" : "Estimasi ML: " + ((ml.predicted_bitrate_kbps || 0) / 1000).toFixed(2) + " Mbps"}`,
+      `Ukuran Aktual  : ${sp.size_mb ? sp.size_mb + " MB" : "Tidak dicantumkan"}`,
+      `Rentang Wajar  : ${ml.expected_range_mb ? ml.expected_range_mb[0] + " - " + ml.expected_range_mb[1] + " MB" : "Butuh durasi untuk estimasi ukuran"}`,
+    ].join("\n");
+    document.getElementById("bandwidth-summary").textContent = ev.bandwidth_note;
+
+    document.getElementById("player-tips-list").innerHTML = ev.player_tips.map((t) => `<li>${esc(t)}</li>`).join("");
+    document.getElementById("ffmpeg-reason").textContent = ev.ffmpeg_reason;
+    document.getElementById("ffmpeg-cmd-box").textContent = ev.ffmpeg_command;
+  };
+
   // Run Analysis
   const analyzeBtn = document.getElementById("analyze-btn");
   const stateEmpty = document.getElementById("analyzer-state-empty");
@@ -275,11 +348,13 @@
 
       const body = {
         mode: currentMode,
-        target_profile: document.getElementById("target-profile-select").value,
-        bandwidth_mbps: document.getElementById("bandwidth-input").value || null,
+        target_profile: targetProfileInput ? targetProfileInput.value : "browser_auto",
+        bandwidth_mbps: bwInput ? bwInput.value || null : null,
         browser_caps: liveBrowserCaps,
       };
-      if (currentMode === "manual") {
+      if (currentMode === "local_file") {
+        body.content = localPathInput ? localPathInput.value : "";
+      } else if (currentMode === "manual") {
         body.title = document.getElementById("man-title").value;
         body.resolution_label = document.getElementById("man-res").value;
         body.video_codec = document.getElementById("man-vcodec").value;
@@ -302,52 +377,45 @@
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || "Terjadi kesalahan saat menganalisis.");
 
-        const p = data.primary;
-        const sp = p.spec;
-        const ev = p.evaluation;
-        const ml = p.ml;
-
-        const cls = ev.verdict_code === "DIRECT_PLAY" ? "status-pass" : ev.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
-        document.getElementById("verdict-badge-wrap").innerHTML = `<span class="status-chip ${cls}">${esc(ev.verdict_label)} (Skor ${ev.compat_score}/100)</span>`;
-        document.getElementById("verdict-details").textContent = [
-          `Target     : ${p.profile}`,
-          `Video      : ${sp.video_codec} ${sp.bit_depth}-bit (${sp.resolution_label}) -> ${ev.checks.video_ok ? "Didukung" : "Tidak Didukung"}`,
-          `Audio      : ${sp.audio_codec} -> ${ev.checks.audio_ok ? "Didukung" : "Perlu Konversi"}`,
-          `Subtitle   : ${sp.subtitle_format} -> ${ev.checks.subtitle_ok ? "Aman" : "Risiko Burn-in Transcode"}`,
-          `Kontainer  : .${sp.container} -> ${ev.checks.container_ok ? "Didukung" : "Perlu Remux"}`,
-        ].join("\n");
-
-        const issuesUl = document.getElementById("verdict-issues");
-        issuesUl.innerHTML = ev.issues.length
-          ? ev.issues.map((i) => `<li>${esc(i)}</li>`).join("")
-          : "<li>Tidak ditemukan masalah kompatibilitas pada target perangkat yang dipilih.</li>";
-
-        const mlCls = ev.checks.bandwidth_ok ? "status-pass" : "status-fail";
-        document.getElementById("ml-badge-wrap").innerHTML = `<span class="status-chip ${mlCls}">${esc(ml.efficiency_label)}</span>`;
-        document.getElementById("ml-details").textContent = [
-          `Kluster Profil : ${ml.cluster_label || "N/A"}`,
-          `Bitrate Video  : ${ev.video_mbps ? ev.video_mbps + " Mbps" : "Tidak tersedia (estimasi ML: " + ((ml.predicted_bitrate_kbps || 0) / 1000).toFixed(2) + " Mbps)"}`,
-          `Ukuran Aktual  : ${sp.size_mb ? sp.size_mb + " MB" : "Tidak dicantumkan"}`,
-          `Rentang Wajar  : ${ml.expected_range_mb ? ml.expected_range_mb[0] + " - " + ml.expected_range_mb[1] + " MB" : "Butuh durasi untuk estimasi ukuran"}`,
-        ].join("\n");
-        document.getElementById("bandwidth-summary").textContent = ev.bandwidth_note;
-
-        document.getElementById("player-tips-list").innerHTML = ev.player_tips.map((t) => `<li>${esc(t)}</li>`).join("");
-        document.getElementById("ffmpeg-reason").textContent = ev.ffmpeg_reason;
-        document.getElementById("ffmpeg-cmd-box").textContent = ev.ffmpeg_command;
+        renderItemDetail(data.primary);
 
         const batchDeck = document.getElementById("batch-table-deck");
         const batchBody = document.getElementById("batch-table-body");
         if (data.is_batch) {
           batchDeck.classList.remove("hidden");
           batchBody.innerHTML = data.items
-            .map((it) => `<tr><td>${esc(it.spec.title)}</td><td>${esc(it.spec.resolution_label)}</td><td>${esc(it.spec.video_codec)} ${it.spec.bit_depth}-bit</td><td>${esc(it.spec.audio_codec)}</td><td>${esc(it.evaluation.verdict_label)}</td><td class="mono">${it.evaluation.compat_score}</td></tr>`)
+            .map(
+              (it, idx) => `<tr class="batch-row-clickable" data-idx="${idx}" tabindex="0">
+                <td>${esc(it.spec.title)}</td>
+                <td>${esc(it.spec.resolution_label)} / ${esc(it.spec.hdr_format || "SDR")}</td>
+                <td>${esc(it.spec.video_codec)} ${esc(it.spec.bit_depth)}-bit</td>
+                <td>${esc(it.spec.audio_profile || it.spec.audio_codec)}</td>
+                <td>${esc(it.spec.subtitle_format)}</td>
+                <td>${esc(it.evaluation.verdict_label)}</td>
+                <td class="mono">${it.evaluation.compat_score}</td>
+              </tr>`
+            )
             .join("");
+
+          batchBody.querySelectorAll(".batch-row-clickable").forEach((tr) => {
+            const pick = () => {
+              const item = data.items[Number(tr.getAttribute("data-idx"))];
+              if (item) renderItemDetail(item);
+            };
+            tr.addEventListener("click", pick);
+            tr.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                pick();
+              }
+            });
+          });
         } else {
           batchDeck.classList.add("hidden");
         }
 
         resultsWrap.classList.remove("hidden");
+        resultsWrap.scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (err) {
         stateError.textContent = err.message;
         stateError.classList.remove("hidden");
@@ -364,8 +432,9 @@
       const cmd = document.getElementById("ffmpeg-cmd-box")?.textContent || "";
       if (!cmd) return;
       await navigator.clipboard.writeText(cmd);
+      const orig = copyBtn.innerHTML;
       copyBtn.textContent = "Tersalin";
-      setTimeout(() => { copyBtn.textContent = "Salin Perintah"; }, 1500);
+      setTimeout(() => { copyBtn.innerHTML = orig; }, 1500);
     });
   }
 

@@ -1,49 +1,61 @@
 {% extends "base.html" %}
+{% from "_icons.html" import svg_icon %}
 {% block title %}MediaSpec IQ | Audit Spesifikasi &amp; Kompatibilitas{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <h1>Audit Spesifikasi Video &amp; Kompatibilitas Perangkat</h1>
-  <p class="page-subtitle">Pindai dukungan codec perangkatmu, cek risiko subtitle burn-in serta kecukupan bandwidth, dan dapatkan perintah perbaikan paling ringan.</p>
+  <p class="page-subtitle">Cek apakah file videomu bakal berjalan mulus, memicu transcoding, atau butuh perintah perbaikan ringan sebelum diputar.</p>
 </section>
 
-<!-- Device & Network Telemetry Deck -->
-<section class="deck" aria-label="Telemetri Perangkat dan Jaringan">
-  <div class="flex-between">
-    <div>
-      <p class="field-label mono">TELEMETRI PERANGKAT &amp; JARINGAN</p>
-      <p id="device-summary" class="mono" style="margin:0; font-size:14px;">Memindai browser, GPU, layar, dan dukungan codec...</p>
-    </div>
-    <div class="flex-row">
-      <button type="button" id="run-speedtest-btn" class="btn-secondary">Uji Speedtest</button>
-      <button type="button" id="open-clip-test-btn" class="btn-secondary">Tes Klip Codec (3 dtk)</button>
-    </div>
+<!-- STEP 1: INPUT MEDIA -->
+<section class="deck" aria-label="Langkah 1: Sumber Media">
+  <div class="step-header">
+    <span class="step-num">1</span>
+    <h2 class="step-title">Masukkan Sumber Media</h2>
   </div>
-  <div id="codec-chip-row" class="chip-row" aria-live="polite"></div>
-</section>
 
-<!-- Media Input Deck -->
-<section class="deck" aria-label="Input Spesifikasi Media">
   <div class="tab-group" role="tablist" aria-label="Mode input media">
-    <button type="button" class="tab-btn is-active" data-mode="mediainfo" role="tab" aria-selected="true">Paste MediaInfo / .nfo</button>
-    <button type="button" class="tab-btn" data-mode="filename" role="tab" aria-selected="false">Nama File / Batch</button>
-    <button type="button" class="tab-btn" data-mode="ffprobe" role="tab" aria-selected="false">JSON ffprobe</button>
-    <button type="button" class="tab-btn" data-mode="manual" role="tab" aria-selected="false">Input Manual</button>
+    <button type="button" class="tab-btn is-active" data-mode="local_file" role="tab" aria-selected="true">
+      {{ svg_icon('folder', 16) }}<span>File / Folder Lokal</span>
+    </button>
+    <button type="button" class="tab-btn" data-mode="mediainfo" role="tab" aria-selected="false">
+      {{ svg_icon('file', 16) }}<span>MediaInfo / .nfo</span>
+    </button>
+    <button type="button" class="tab-btn" data-mode="filename" role="tab" aria-selected="false">
+      {{ svg_icon('list', 16) }}<span>Nama File / Batch</span>
+    </button>
+    <button type="button" class="tab-btn" data-mode="ffprobe" role="tab" aria-selected="false">
+      {{ svg_icon('terminal', 16) }}<span>JSON ffprobe</span>
+    </button>
+    <button type="button" class="tab-btn" data-mode="manual" role="tab" aria-selected="false">
+      {{ svg_icon('sliders', 16) }}<span>Input Manual</span>
+    </button>
   </div>
 
-  <!-- Text / File Panel (mediainfo, filename, ffprobe) -->
-  <div id="text-input-panel">
-    <label for="media-text-input" id="media-input-label" class="field-label">
-      Tempel laporan teks MediaInfo atau unggah berkas .nfo dari komputermu:
+  <!-- Single-line Path Input (default: local_file) -->
+  <div id="local-path-panel">
+    <label for="local-path-input" class="field-label">
+      Path berkas video atau folder di komputermu (dibaca langsung oleh ffprobe tanpa upload):
     </label>
-    <textarea id="media-text-input" class="textarea-input" placeholder="Tempel teks MediaInfo / .nfo, daftar nama berkas (1 baris = 1 berkas), atau JSON ffprobe..."></textarea>
+    <div class="flex-row">
+      <input type="text" id="local-path-input" class="text-input mono" style="flex:1 1 320px;" placeholder="Contoh: D:\Videos\film.mkv atau folder season">
+      <button type="button" id="fill-local-sample-btn" class="btn-secondary">Pakai Klip Uji 3 dtk</button>
+    </div>
+  </div>
 
+  <!-- Multi-line Text Input (mediainfo, filename, ffprobe) -->
+  <div id="text-input-panel" class="hidden">
+    <label for="media-text-input" id="media-input-label" class="field-label">
+      Tempel laporan teks MediaInfo atau unggah berkas .nfo:
+    </label>
+    <textarea id="media-text-input" class="textarea-input" placeholder="Tempel teks MediaInfo / .nfo, daftar nama berkas, atau JSON ffprobe..."></textarea>
     <div class="flex-row" style="margin-top: 10px;">
       <label for="nfo-file-input" class="btn-secondary" style="margin-bottom:0;">
-        Unggah .nfo / .txt
+        {{ svg_icon('upload', 16) }}<span>Unggah .nfo / .txt</span>
       </label>
       <input type="file" id="nfo-file-input" accept=".nfo,.txt,.json" class="hidden">
-      <button type="button" id="fill-sample-btn" class="btn-secondary">Isi Contoh MediaInfo</button>
+      <button type="button" id="fill-sample-btn" class="btn-secondary">Isi Contoh Teks</button>
     </div>
   </div>
 
@@ -117,78 +129,186 @@
       </div>
     </div>
   </div>
+</section>
 
-  <!-- Target & Submit Footer -->
-  <div class="grid-3" style="margin-top: 16px; align-items: end;">
-    <div>
-      <label for="target-profile-select" class="field-label">Perangkat / Platform Target</label>
-      <select id="target-profile-select" class="select-input">
-        <option value="browser_auto">Perangkat Ini (Auto-Scan Browser)</option>
-        {% for p in profiles %}
-        <option value="{{ p.profile_key }}">{{ p.name }}</option>
-        {% endfor %}
-      </select>
+<!-- STEP 2: TARGET DEVICE & OPTIONAL CONNECTION CHECK -->
+<section class="deck" aria-label="Langkah 2: Target Perangkat dan Jaringan">
+  <div class="step-header">
+    <span class="step-num">2</span>
+    <h2 class="step-title">Pilih Perangkat Tujuan</h2>
+  </div>
+
+  <input type="hidden" id="target-profile-value" value="browser_auto">
+
+  <div class="device-grid" role="group" aria-label="Daftar perangkat target">
+    <button type="button" class="device-card" data-profile="browser_auto" aria-pressed="true">
+      <span class="device-card-icon">{{ svg_icon('laptop', 18) }}</span>
+      <span>
+        <span class="device-card-title">Perangkat Ini (Auto-Scan)</span>
+        <span class="device-card-sub">Sesuai kemampuan browser aktif</span>
+      </span>
+    </button>
+
+    {% for p in profiles %}
+    {% set icon_name = 'tv' if p.category == 'TV' else ('speaker' if p.category == 'Home Theater' else ('server' if p.category == 'Media Server' else ('play' if p.category == 'Platform' else 'laptop'))) %}
+    <button type="button" class="device-card" data-profile="{{ p.profile_key }}" aria-pressed="false">
+      <span class="device-card-icon">{{ svg_icon(icon_name, 18) }}</span>
+      <span>
+        <span class="device-card-title">{{ p.name }}</span>
+        <span class="device-card-sub">{{ p.category }}</span>
+      </span>
+    </button>
+    {% endfor %}
+  </div>
+
+  <!-- Progressive Disclosure: Network Speedtest & Browser Telemetry -->
+  <details class="disclosure-box">
+    <summary class="disclosure-summary">
+      <span class="flex-row">
+        {{ svg_icon('wifi', 17) }}
+        <span>Cek Koneksi Internet (Speedtest Nyata) &amp; Diagnostik Browser</span>
+      </span>
+      <span id="telemetry-compact-badge" class="mono" style="font-size:12px; color:var(--text-muted);">Jaringan: Belum diuji</span>
+    </summary>
+    <div class="disclosure-body">
+      <p id="device-summary" class="mono" style="margin:12px 0 8px; font-size:13px;">Memindai browser, GPU, layar, dan dukungan codec...</p>
+      <div id="codec-chip-row" class="chip-row" aria-live="polite"></div>
+
+      <div class="grid-2" style="margin-top:14px; align-items:end;">
+        <div>
+          <label for="bandwidth-input" class="field-label">Kecepatan Download Nyata (Mbps, opsional)</label>
+          <input type="number" id="bandwidth-input" class="text-input mono" step="0.1" min="0" placeholder="Klik Uji Speedtest atau isi manual">
+        </div>
+        <div class="flex-row">
+          <button type="button" id="run-speedtest-btn" class="btn-secondary">
+            {{ svg_icon('wifi', 16) }}<span>Uji Speedtest (Cloudflare)</span>
+          </button>
+          <button type="button" id="open-clip-test-btn" class="btn-secondary">
+            {{ svg_icon('play', 16) }}<span>Tes Klip Codec (3 dtk)</span>
+          </button>
+        </div>
+      </div>
+      <p id="speedtest-status-note" class="page-subtitle" style="margin-top:8px; font-size:12px;"></p>
     </div>
-    <div>
-      <label for="bandwidth-input" class="field-label">Kecepatan Jaringan (Mbps, opsional)</label>
-      <input type="number" id="bandwidth-input" class="text-input" step="0.1" min="0" placeholder="Klik Uji Speedtest atau isi manual">
-    </div>
-    <div style="display:flex; justify-content:flex-end;">
-      <button type="button" id="analyze-btn" class="btn-primary">Analisis Sekarang</button>
-    </div>
+  </details>
+
+  <div class="flex-between" style="margin-top:18px;">
+    <p class="page-subtitle" style="font-size:13px;">Sistem akan mengevaluasi Codec/HDR, Subtitle Burn-in, Bandwidth, dan Profil ML sekaligus.</p>
+    <button type="button" id="analyze-btn" class="btn-primary">
+      {{ svg_icon('scan', 18) }}<span>Analisis Kompatibilitas</span>
+    </button>
   </div>
 </section>
 
 <!-- Empty / Loading / Error States (R-27) -->
 <section id="analyzer-state-empty" class="state-box">
-  Belum ada analisis yang dijalankan. Tempel laporan MediaInfo/.nfo, nama berkas, atau pilih Input Manual lalu tekan <strong>Analisis Sekarang</strong>.
+  Siap menganalisis. Masukkan path berkas/folder lokal, teks MediaInfo, atau nama berkas di Langkah 1, lalu tekan <strong>Analisis Kompatibilitas</strong>.
 </section>
 <section id="analyzer-state-loading" class="state-box hidden" aria-live="polite">
-  Memproses metadata media, memeriksa kompatibilitas 3 lapis, dan menjalankan estimasi Machine Learning...
+  Memindai stream media, mengevaluasi kecocokan 3 lapis, dan menghitung estimasi Machine Learning...
 </section>
 <section id="analyzer-state-error" class="state-box state-error hidden" role="alert"></section>
 
-<!-- Result Output Area -->
+<!-- STEP 3: RESULTS -->
 <section id="analyzer-results" class="hidden" aria-live="polite">
-  <div class="grid-2">
-    <article class="deck">
-      <div id="verdict-badge-wrap"></div>
-      <h2 style="margin:12px 0 8px; font-size:18px;">Diagnosa Kompatibilitas 3 Lapis</h2>
-      <div id="verdict-details" class="oled-box"></div>
-      <ul id="verdict-issues" style="margin:12px 0 0; padding-left:18px; color:var(--text-muted); font-size:14px;"></ul>
-    </article>
-
-    <article class="deck">
-      <div id="ml-badge-wrap"></div>
-      <h2 style="margin:12px 0 8px; font-size:18px;">Kecukupan Jaringan &amp; Estimasi ML</h2>
-      <div id="ml-details" class="oled-box"></div>
-      <p id="bandwidth-summary" style="margin:12px 0 0; font-size:14px; color:var(--text-muted);"></p>
-    </article>
-  </div>
-
   <article class="deck">
-    <h2 style="margin:0 0 10px; font-size:18px;">Rekomendasi Perbaikan (Pilih Salah Satu Jalur)</h2>
-    <p class="field-label">Jalur A: Tanpa Konversi (Pengaturan Player / Subtitle)</p>
-    <ul id="player-tips-list" style="margin:0 0 14px; padding-left:18px; font-size:14px;"></ul>
-
-    <div class="flex-between" style="margin-bottom:6px;">
-      <p class="field-label" style="margin:0;">Jalur B: Perbaikan Berkas Tercepat (Perintah ffmpeg)</p>
-      <button type="button" id="copy-ffmpeg-btn" class="btn-secondary">Salin Perintah</button>
+    <div class="step-header">
+      <span class="step-num">3</span>
+      <h2 class="step-title">Hasil Diagnosa &amp; Solusi</h2>
     </div>
-    <p id="ffmpeg-reason" style="margin:0 0 8px; font-size:14px; color:var(--text-muted);"></p>
-    <pre id="ffmpeg-cmd-box" class="oled-box" style="margin:0;"></pre>
+
+    <div class="verdict-banner">
+      <div class="verdict-lead">
+        <span id="verdict-icon-wrap"></span>
+        <div>
+          <div id="verdict-badge-wrap"></div>
+          <p id="verdict-headline" style="margin:6px 0 0; font-size:15px; font-weight:600;"></p>
+        </div>
+      </div>
+      <div class="score-meter">
+        <span id="score-text" class="mono" style="font-size:13px; font-weight:700;">Skor: 0/100</span>
+        <div class="meter-track"><div id="score-bar-fill" class="meter-fill" style="width:0%;"></div></div>
+      </div>
+    </div>
+
+    <!-- 4 Spec Metric Tiles -->
+    <div class="grid-4" style="margin-top:16px;">
+      <div class="spec-tile">
+        <div class="spec-tile-head">{{ svg_icon('film', 15) }}<span>Video &amp; HDR</span></div>
+        <p id="tile-video-val" class="spec-tile-val">-</p>
+        <div id="tile-video-chip"></div>
+      </div>
+      <div class="spec-tile">
+        <div class="spec-tile-head">{{ svg_icon('volume', 15) }}<span>Audio &amp; Channel</span></div>
+        <p id="tile-audio-val" class="spec-tile-val">-</p>
+        <div id="tile-audio-chip"></div>
+      </div>
+      <div class="spec-tile">
+        <div class="spec-tile-head">{{ svg_icon('captions', 15) }}<span>Subtitle &amp; Wadah</span></div>
+        <p id="tile-sub-val" class="spec-tile-val">-</p>
+        <div id="tile-sub-chip"></div>
+      </div>
+      <div class="spec-tile">
+        <div class="spec-tile-head">{{ svg_icon('wifi', 15) }}<span>Bitrate vs Jaringan</span></div>
+        <p id="tile-net-val" class="spec-tile-val">-</p>
+        <div id="tile-net-chip"></div>
+      </div>
+    </div>
+
+    <ul id="verdict-issues" style="margin:14px 0 0; padding-left:18px; color:var(--text-muted); font-size:14px;"></ul>
   </article>
 
+  <!-- Dual-Track Action Panel -->
+  <article class="deck">
+    <h2 style="margin:0 0 12px; font-size:17px;">Rekomendasi Perbaikan</h2>
+    <div class="grid-2">
+      <div class="well">
+        <p class="field-label" style="margin-bottom:6px;">Jalur A: Tanpa Konversi (Pengaturan Player)</p>
+        <ul id="player-tips-list" style="margin:0; padding-left:18px; font-size:14px;"></ul>
+      </div>
+      <div>
+        <div class="flex-between" style="margin-bottom:6px;">
+          <p class="field-label" style="margin:0;">Jalur B: Perintah ffmpeg Tercepat</p>
+          <button type="button" id="copy-ffmpeg-btn" class="btn-secondary">
+            {{ svg_icon('copy', 15) }}<span>Salin Perintah</span>
+          </button>
+        </div>
+        <p id="ffmpeg-reason" style="margin:0 0 8px; font-size:13px; color:var(--text-muted);"></p>
+        <pre id="ffmpeg-cmd-box" class="oled-box" style="margin:0;"></pre>
+      </div>
+    </div>
+
+    <!-- Progressive Disclosure: ML Efficiency Details -->
+    <details class="disclosure-box" open>
+      <summary class="disclosure-summary">
+        <span class="flex-row">
+          {{ svg_icon('chart', 16) }}
+          <span>Analisis Machine Learning (Kluster Profil &amp; Estimasi Ukuran Wajar)</span>
+        </span>
+        <span id="ml-badge-wrap"></span>
+      </summary>
+      <div class="disclosure-body">
+        <div id="ml-details" class="oled-box" style="margin-top:12px;"></div>
+        <p id="bandwidth-summary" style="margin:10px 0 0; font-size:13px; color:var(--text-muted);"></p>
+      </div>
+    </details>
+  </article>
+
+  <!-- Batch Comparison Table (when probing a folder or multiple filenames) -->
   <article id="batch-table-deck" class="deck hidden">
-    <h2 style="margin:0 0 12px; font-size:18px;">Perbandingan Rilisan (Batch Ranking)</h2>
+    <div class="flex-between" style="margin-bottom:10px;">
+      <h2 style="margin:0; font-size:17px;">Daftar Berkas dalam Batch / Folder</h2>
+      <span class="page-subtitle" style="font-size:12px;">Klik salah satu baris untuk melihat detail diagnosa berkas tersebut.</span>
+    </div>
     <div class="table-wrap">
       <table class="data-table">
         <thead>
           <tr>
             <th>Judul / Berkas</th>
-            <th>Resolusi</th>
+            <th>Resolusi &amp; HDR</th>
             <th>Video</th>
             <th>Audio</th>
+            <th>Subtitle</th>
             <th>Status</th>
             <th>Skor</th>
           </tr>

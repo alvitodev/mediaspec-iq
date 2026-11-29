@@ -1,3 +1,4 @@
+{% from "_icons.html" import svg_icon %}
 <!DOCTYPE html>
 <html lang="id" data-theme="light">
 <head>
@@ -21,22 +22,32 @@
         <span class="brand-name">MediaSpec IQ</span>
       </a>
 
-      <button type="button" id="mobile-menu-btn" class="btn-secondary mobile-only" aria-expanded="false" aria-controls="primary-nav" aria-label="Buka menu navigasi">
-        Menu
-      </button>
+      <div class="nav-right-controls">
+        <button type="button" id="theme-toggle-btn" class="btn-secondary btn-icon-label" aria-pressed="false">
+          <span id="theme-icon-wrap">{{ svg_icon('moon', 17) }}</span>
+          <span id="theme-label-text">Mode Gelap</span>
+        </button>
 
-      <nav id="primary-nav" class="nav-links" aria-label="Navigasi utama">
-        <a href="{{ url_for('index') }}" class="nav-item {% if active_page == 'analyzer' %}is-active{% endif %}">Analyzer</a>
-        <a href="{{ url_for('benchmarks') }}" class="nav-item {% if active_page == 'benchmarks' %}is-active{% endif %}">ML &amp; Benchmarks</a>
-        <a href="{{ url_for('simulator') }}" class="nav-item {% if active_page == 'simulator' %}is-active{% endif %}">Simulator</a>
-        <a href="{{ url_for('history') }}" class="nav-item {% if active_page == 'history' %}is-active{% endif %}">Riwayat</a>
-      </nav>
-
-      <div class="nav-actions">
-        <button type="button" id="theme-toggle-btn" class="btn-secondary" aria-pressed="false">
-          Mode Gelap
+        <button type="button" id="mobile-menu-btn" class="btn-secondary mobile-only" aria-expanded="false" aria-controls="primary-nav" aria-label="Buka menu navigasi">
+          {{ svg_icon('menu', 18) }}
+          <span>Menu</span>
         </button>
       </div>
+
+      <nav id="primary-nav" class="nav-links" aria-label="Navigasi utama">
+        <a href="{{ url_for('index') }}" class="nav-item {% if active_page == 'analyzer' %}is-active{% endif %}">
+          {{ svg_icon('scan', 17) }}<span>Analyzer</span>
+        </a>
+        <a href="{{ url_for('benchmarks') }}" class="nav-item {% if active_page == 'benchmarks' %}is-active{% endif %}">
+          {{ svg_icon('chart', 17) }}<span>ML &amp; Benchmarks</span>
+        </a>
+        <a href="{{ url_for('simulator') }}" class="nav-item {% if active_page == 'simulator' %}is-active{% endif %}">
+          {{ svg_icon('drive', 17) }}<span>Simulator</span>
+        </a>
+        <a href="{{ url_for('history') }}" class="nav-item {% if active_page == 'history' %}is-active{% endif %}">
+          {{ svg_icon('history', 17) }}<span>Riwayat</span>
+        </a>
+      </nav>
     </div>
   </header>
 
@@ -46,7 +57,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p>MediaSpec IQ. Dataset pelatihan bersumber dari Internet Archive Public API dan eksperimen benchmark lokal ffmpeg/ffprobe.</p>
+      <p>MediaSpec IQ. Dataset pelatihan berasal dari Internet Archive Public API dan eksperimen benchmark lokal ffmpeg/ffprobe.</p>
     </div>
   </footer>
 </body>
