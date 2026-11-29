@@ -210,3 +210,17 @@ flowchart LR
 1. **`device_profiles`**: Menyimpan aturan dukungan _container_, _video codec_, _bit-depth_, _audio codec_, _subtitle format_ (`SRT`/`ASS`/`PGS`), dan _HDR_ untuk tiap target perangkat/platform.
 2. **`audit_history`**: Menyimpan riwayat setiap pengecekan user (mode input, hasil parse, target device, status kompatibilitas 3 lapis, skor, kecepatan jaringan `Mbps`, perintah `ffmpeg` yang disarankan, dan timestamp).
 3. **`media_benchmarks`**: Menyimpan salinan multi-source dataset bersih agar halaman `/benchmarks` cepat diakses dan bisa difilter langsung lewat SQL.
+
+---
+
+## 6. Desain UI Figma & Design System Tokens (Minimal Tactile Skeuomorphism)
+
+- **File Desain Figma:** https://www.figma.com/design/IBsoYiaEgBcSgHA6WqR4xA
+- **Arah Visual:** Minimal tactile skeuomorphism (terinspirasi instrumen studio dan perangkat keras audio-video: panel terangkat tipis dengan bevel 1px, area input cekung, readout OLED gelap, dan satu warna aksen tombol).
+- **Dials:** `ENERGY 2 / RHYTHM 2 / MOTION 1` (animasi hanya untuk umpan balik tekan tombol dan hover).
+
+### Alasan Keputusan Desain (R-31)
+- **Palet Warna (Light Chassis & Dark Rack):** Kanvas `#E8E6E1` dengan panel `#F4F3EF` (dan mode gelap `#16181B` / `#202327`) dipilih agar teks teknis panjang nyaman dibaca tanpa silau, sementara satu warna aksen `#C2410C` hanya dipakai pada tombol aksi utama agar fokus pengguna langsung tertuju ke tombol analisis.
+- **Tipografi (`IBM Plex Sans` & `IBM Plex Mono`):** `IBM Plex Sans` dipilih karena karakternya tegas untuk antarmuka teknis, sedangkan `IBM Plex Mono` hanya dipakai untuk angka telemetri, bitrate, codec, dan perintah `ffmpeg` agar sejajar vertikal dan mudah disalin.
+- **Komponen & Tata Letak:** Menggunakan kartu bertingkat (*raised deck*) dan wadah cekung (*recessed well*) untuk memisahkan area input dari area hasil diagnosa, tanpa gradien dekoratif, tanpa emoji, dan seluruh metrik status selalu disertai label teks eksplisit.
+
