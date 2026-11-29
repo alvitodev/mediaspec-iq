@@ -5,11 +5,12 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+import time
 from typing import Any
 
-from flask import Flask, Response, jsonify, render_template, request
+import requests
+from flask import Flask, jsonify, render_template, request
 
-import config
 from core import compatibility, database, ml_service, parser
 
 
@@ -41,18 +42,40 @@ def create_app() -> Flask:
     def api_profiles():
         return jsonify({"profiles": database.get_device_profiles()})
 
-    @app.route("/api/speedtest-payload", methods=["GET"])
-    def api_speedtest_payload():
-        # 2 MB deterministic payload for real-time download throughput measurement
-        chunk = b"M" * (2 * 1024 * 1024)
-        return Response(
-            chunk,
-            mimetype="application/octet-stream",
-            headers={
-                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-                "Content-Length": str(len(chunk)),
-            },
-        )
+    @app.route("/api/speedtest", methods=["POST"])
+    def api_speedtest():
+        """Run a genuine WAN speedtest against Cloudflare Edge (never localhost loopback)."""
+        try:
+            t_lat0 = time.perf_counter()
+            requests.get("https://speed.cloudflare.com/__down?bytes=0", timeout=8).raise_for_status()
+            latency_ms = (time.perf_counter() - t_lat0) * 1000.0
+
+            total_bytes = 0
+            t0 = time.perf_counter()
+            with requests.get("https://speed.cloudflare.com/__down?bytes=3000000", stream=True, timeout=20) as r:
+                r.raise_for_status()
+                for chunk in r.iter_content(chunk_size=65536):
+                    if chunk:
+                        total_bytes += len(chunk)
+            elapsed = max(0.01, time.perf_counter() - t0)
+            download_mbps = (total_bytes * 8.0) / (elapsed * 1_000_000.0)
+            return jsonify(
+                {
+                    "download_mbps": round(download_mbps, 2),
+                    "latency_ms": round(latency_ms, 1),
+                    "bytes": total_bytes,
+                    "provider": "Cloudflare Edge",
+                }
+            )
+        except Exception:
+            return (
+                jsonify(
+                    {
+                        "error": "Tidak terhubung ke server speedtest internet (Cloudflare Edge). Masukkan kecepatan koneksi secara manual."
+                    }
+                ),
+                503,
+            )
 
     @app.route("/api/local-check", methods=["GET"])
     def api_local_check():
@@ -72,7 +95,7 @@ def create_app() -> Flask:
     @app.route("/api/analyze", methods=["POST"])
     def api_analyze():
         payload = request.get_json(silent=True) or {}
-        mode = str(payload.get("mode") or "mediainfo").strip().lower()
+        mode = str(payload.get("mode") or "local_file").strip().lower()
         target_key = str(payload.get("target_profile") or "browser_auto").strip()
         browser_caps = payload.get("browser_caps") or {}
         bandwidth_raw = payload.get("bandwidth_mbps")
@@ -87,7 +110,10 @@ def create_app() -> Flask:
 
         specs: list[dict[str, Any]] = []
         try:
-            if mode == "mediainfo":
+            if mode == "local_file":
+                raw_path = str(payload.get("content") or "").strip()
+                specs = parser.probe_local_path(raw_path)
+            elif mode == "mediainfo":
                 raw_text = str(payload.get("content") or "").strip()
                 if not raw_text:
                     return jsonify({"error": "Teks MediaInfo atau isi berkas .nfo tidak boleh kosong."}), 400
@@ -126,10 +152,20 @@ def create_app() -> Flask:
                         "height": h,
                         "resolution_label": res_norm,
                         "video_codec": parser.normalize_video_codec(str(payload.get("video_codec") or "H.264")),
+                        "video_profile": "Main 10" if int(payload.get("bit_depth") or 8) == 10 else "Main",
                         "bit_depth": int(payload.get("bit_depth") or 8),
+                        "fps": None,
                         "hdr": bool(payload.get("hdr")),
+                        "hdr_format": "HDR10" if payload.get("hdr") else "SDR",
+                        "dv_profile": None,
+                        "dv_has_hdr10_fallback": False,
                         "audio_codec": parser.normalize_audio_codec(str(payload.get("audio_codec") or "AAC")),
+                        "audio_profile": parser.normalize_audio_codec(str(payload.get("audio_codec") or "AAC")),
+                        "audio_channels": "2.0",
+                        "audio_track_count": 1,
                         "subtitle_format": parser.normalize_subtitle(str(payload.get("subtitle_format") or "None")),
+                        "subtitle_tracks": [],
+                        "subtitle_count": 0,
                         "container": parser.normalize_container(str(payload.get("container") or "mp4")),
                         "duration_sec": dur_sec,
                         "size_mb": size_mb,
@@ -151,10 +187,8 @@ def create_app() -> Flask:
                 bandwidth_mbps=bandwidth_mbps,
                 estimated_bitrate_kbps=ml_res.get("predicted_bitrate_kbps"),
             )
-            item = {"spec": sp, "evaluation": eval_res, "ml": ml_res, "profile": profile["name"]}
-            results.append(item)
+            results.append({"spec": sp, "evaluation": eval_res, "ml": ml_res, "profile": profile["name"]})
 
-        # Save primary (first) or best-ranked item to SQLite audit_history
         results_sorted = sorted(results, key=lambda r: r["evaluation"]["compat_score"], reverse=True)
         top = results_sorted[0]
         database.save_audit(
