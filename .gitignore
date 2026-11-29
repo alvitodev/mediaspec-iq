@@ -9,8 +9,13 @@ venv/
 env/
 ENV/
 
-# Streamlit
-.streamlit/secrets.toml
+# Flask & Local DB
+instance/
+.webassets-cache
+*.db
+*.sqlite
+*.sqlite3
+*.log
 
 # Environment & Secrets
 .env
@@ -28,7 +33,6 @@ uploads/
 *.mov
 *.webm
 *.ts
-*.log
 
 # OS / IDE
 .DS_Store
