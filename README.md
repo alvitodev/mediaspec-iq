@@ -1,78 +1,106 @@
 # MediaSpec IQ
 
-🌐 **Bahasa:** **Indonesia** | [English](README.en.md)
+🌐 **Bahasa:** **Indonesia** | [English](README.en.md) | 📐 [Flowchart & Wireframe UI](DESIGN.md)
 
-**Asisten pintar berbasis web untuk membaca kode teknis file video, mengecek apakah video bisa diputar mulus di perangkatmu, memberi perintah perbaikan otomatis, dan menilai efisiensi ukuran filenya.**
+**Aplikasi web berbasis Flask untuk memindai kemampuan codec & kecepatan jaringan perangkatmu, menganalisis spesifikasi file video (termasuk teks MediaInfo / `.nfo`, nama file, & `ffprobe`), mendeteksi risiko *buffering/transcoding* (Video, Audio, Subtitle, & Bandwidth), serta memberi rekomendasi settingan player dan perintah `ffmpeg` paling ringan.**
 
 ---
 
 ## Mengapa MediaSpec IQ Dibuat? (5W + 1H)
 
 ### 1. Apa itu MediaSpec IQ? (*What*)
-Pernah melihat nama file video yang penuh istilah membingungkan seperti `1080p.HEVC.10bit.DDP5.1.Atmos.mkv`? Atau pernah mengalami file video yang **suaranya hilang di TV**, **gambarnya macet/buffering di browser**, atau **ukurannya membengkak ber-gigabyte** tanpa alasan jelas?
+Pernah bingung melihat file video penuh istilah teknis seperti `1080p.HEVC.10bit.DDP5.1.Atmos.mkv` atau log teks **MediaInfo / `.nfo`** yang panjang? Atau pernah memutar video lalu **suaranya hilang di TV**, **video mendadak buffering saat menyalakan subtitle**, atau **ukuran filenya membengkak** tanpa tahu sebabnya?
 
-**MediaSpec IQ** adalah aplikasi web berbasis **Streamlit** yang menerjemahkan detail teknis tersebut ke bahasa yang mudah dipahami, lalu langsung memberi solusi praktis sebelum kamu memutar, menyimpan, atau membagikan file videomu.
+**MediaSpec IQ** adalah aplikasi web berbasis **Python (Flask) + SQLite** yang menerjemahkan spesifikasi teknis video ke bahasa yang mudah dipahami, membandingkannya dengan kemampuan perangkat & koneksi internetmu, lalu langsung memberi solusi praktis.
 
 ### 2. Mengapa Kamu Membutuhkan Ini? (*Why*)
-Di dunia nyata, masalah pemutaran dan penyimpanan video sering terjadi karena hal-hal berikut:
-- **Server / Laptop Tiba-tiba Ngos-ngosan & Video Buffering:** Banyak orang mengira video macet karena Wi-Fi lambat. Padahal sering kali penyebabnya adalah perangkat pemutar (seperti Smart TV lama atau browser Safari/Chrome) tidak mengenali format audio/video tertentu, sehingga komputer atau *media server* (Plex/Jellyfin) dipaksa menerjemahkan ulang (*transcoding*) secara langsung dengan beban CPU tinggi.
-- **Salah Langkah Memperbaiki File (Buang Waktu Berjam-jam):** Pemula sering melakukan *re-encode* seluruh video berjam-jam (yang juga menurunkan kualitas gambar) hanya karena file `.mkv` tidak terbaca di TV. Padahal, jika isinya sudah `H.264`, cukup ganti wadahnya (*remux* ke `.mp4`) dalam **hitungan detik** tanpa merusak gambar.
-- **Boros Penyimpanan (*Storage*) Tanpa Sadar:** Sulit bagi pemula membedakan apakah ukuran file video 4 GB itu memang wajar untuk durasi dan kualitasnya, atau sebenarnya terlalu boros (*bloated*) karena pengaturan *encoding* yang kurang efisien.
-- **Alat yang Ada Masih Terpecah & Rumit:** *Library* pembaca nama file hanya jalan di terminal, dokumentasi kecocokan perangkat tersebar di banyak halaman, dan sistem otomatisasi seperti Radarr/Sonarr terlalu rumit hanya untuk mengecek beberapa file.
+Di dunia nyata, masalah pemutaran video bukan cuma soal "format bagus atau jelek", melainkan kombinasi **4 faktor** yang sering membuat pengguna awam hingga admin server bingung:
+- **Buffering Akibat Codec & Subtitle (*Transcoding*):** Smart TV lama atau browser sering tidak mendukung `HEVC 10-bit`, audio `DTS/TrueHD`, atau bahkan **subtitle `ASS`/`PGS`** (yang memaksa server Plex/Jellyfin menempelkan subtitle ulang ke video / *burn-in transcoding* sehingga CPU 100%).
+- **Buffering Akibat Bandwidth Tidak Cukup:** Meski *codec* cocok (*Direct Play*), jika bitrate video (misal 25 Mbps) lebih besar daripada kecepatan Wi-Fi/internetmu (misal 15 Mbps), pemutaran *streaming* tetap akan putus-putus.
+- **Salah Langkah Memperbaiki File:** Pemula sering melakukan *re-encode* seluruh video berjam-jam (yang merusak kualitas gambar) hanya karena `.mkv` tidak terbaca di TV—padahal cukup ganti wadah (*remux* `-c copy`) atau ubah audionya saja dalam **hitungan detik**.
+- **Ukuran File Boros (*Bloated*) Tanpa Sadar:** Dengan model *Machine Learning* yang dilatih dari multi-source dataset video legal, pengguna bisa mengetahui apakah ukuran sebuah file masih wajar untuk durasi, resolusi, dan *codec*-nya.
 
 ### 3. Siapa yang Cocok Memakai Ini? (*Who*)
-- **Pengguna Pemula & Kolektor Video Pribadi:** Yang ingin memastikan file film, dokumentasi, atau animasi bisa diputar lancar di TV, HP, maupun laptop tanpa drama suara hilang.
-- **Pengelola Media Server Rumahan (Plex / Jellyfin / Emby):** Yang ingin menghindari beban *transcoding* berlebih di server.
-- **Kreator Video, Editor, & Teknisi Pemula:** Yang butuh pengecekan cepat spesifikasi file serta perintah `ffmpeg` siap pakai tanpa harus menghafal ratusan argumen terminal.
+- **Pengguna Pemula & Kolektor Video Pribadi:** Memastikan film, animasi, atau dokumentasi bisa diputar lancar di TV, HP, atau laptop tanpa drama suara hilang atau *lag*.
+- **Admin Media Server Rumahan (Plex / Jellyfin / Emby):** Memaksimalkan *Direct Play* (termasuk deteksi risiko subtitle `ASS`/`PGS` dan kecukupan *bandwidth*) untuk mencegah lonjakan CPU server.
+- **Editor Video, Kreator, & Teknisi Pemula:** Cek cepat kesiapan spesifikasi file serta generator perintah `ffmpeg` siap *copy-paste*.
 
 ### 4. Kapan Alat Ini Dipakai? (*When*)
-- **Sebelum memindahkan/mengarsipkan video** ke hardisk eksternal, NAS, atau *media server*.
-- **Saat video bermasalah ketika diputar** (gambar macet, audio tidak keluar, format tidak didukung).
-- **Saat merencanakan migrasi koleksi video** ke format yang lebih hemat ruang (misal dari `H.264` ke `HEVC` atau `AV1`).
+- **Sebelum memilih, menyimpan, atau memindahkan video** ke hardisk/NAS/media server.
+- **Saat video bermasalah ketika diputar** (bisu, layar hitam, patah-patah saat *streaming* atau saat menyalakan subtitle).
+- **Saat merencanakan migrasi koleksi video** ke *codec* yang lebih hemat ruang (`H.264` → `HEVC` / `AV1`).
 
 ### 5. Di Mana Aplikasinya Dijalankan? (*Where*)
-Langsung melalui **browser web** menggunakan antarmuka interaktif **Streamlit**—bisa dijalankan di laptop/PC lokal maupun di-*deploy* ke *cloud*.
+Langsung di **browser web** dengan backend **Flask + SQLite** (bisa dijalankan lokal sebagai *self-hosted tool* maupun di-*deploy* ke server web).
 
 ### 6. Bagaimana Cara Kerjanya? (*How*)
-1. **Masukkan Data Video:** Tempel daftar nama file video, unggah file daftar CSV/TXT, atau tempel hasil JSON dari `ffprobe` untuk memeriksa isi teknis file yang sesungguhnya.
-2. **Pilih Perangkat Target:** Pilih di mana video akan diputar (*Smart TV Lama/Baru, Browser Chrome/Safari, HP Android/iOS, atau Home Theater AVR*).
-3. **Lihat Status & Solusi Instan:**
-   - **Direct Play ✅** — Aman, langsung putar tanpa beban tambahan.
-   - **Audio Transcode ⚠️** — Gambar aman, hanya audio yang perlu disesuaikan (disertai perintah `ffmpeg` instan yang hanya memproses audio dalam beberapa detik).
-   - **Full Video Transcode ❌** — Perlu penyesuaian format video agar tidak *buffering*.
-4. **Analisis Berbasis Machine Learning:**
-   - **Clustering Profil Encoding (K-Means + PCA 2D):** Mengelompokkan file berdasarkan karakter teknisnya (*Hemat Kuota Mobile*, *Streaming Seimbang*, *Arsip Kualitas Tinggi*, atau *Kompatibel Perangkat Lama*).
-   - **Estimasi Ukuran Wajar (Regresi):** Membandingkan ukuran file aktual dengan ukuran normal lintas *codec* (mempertimbangkan durasi, resolusi, audio, dan kategori konten seperti Animasi vs *Live-Action*) untuk mendeteksi file yang terlalu boros atau terlalu terkompresi.
+
+```mermaid
+flowchart LR
+    A["1. Auto-Scan Perangkat & Jaringan<br/>(MediaCapabilities + Speedtest + Klip Uji)"] --> B["2. Input Media<br/>(MediaInfo/.nfo / Nama File / ffprobe)"]
+    B --> C["3. Mesin Analisis 3 Lapis<br/>(Codec + Subtitle ASS/PGS + Bandwidth)"]
+    C --> D["4a. Rekomendasi 2 Jalur<br/>(Setting Player + Perintah ffmpeg)"]
+    C --> E["4b. Analisis ML<br/>(Regresi Ukuran + K-Means Profil)"]
+    D --> F["5. SQLite History & Dashboard<br/>(Riwayat Audit + Simulator Storage)"]
+    E --> F
+```
+
+Detail lengkap **Flowchart Alur Pengguna, Arsitektur Sistem, Skema Database, dan Wireframe UI** tersedia di **[DESIGN.md](DESIGN.md)**.
 
 ---
 
 ## Fitur Utama
 
-- **Parser Metadata & Validator `ffprobe`:** Mengurai nama file secara otomatis (`guessit` & `anitopy`) dan membandingkannya dengan spesifikasi stream asli dari JSON `ffprobe`.
-- **Matriks Kompatibilitas Perangkat:** Simulasi risiko pemutaran (*Direct Play* vs *Transcode*) pada berbagai jenis perangkat.
-- **Generator Perintah `ffmpeg` Siap Pakai:** Memberikan perintah perbaikan yang paling ringan (*remux* `-c copy` atau ubah audio saja `-c:v copy -c:a aac`) agar tidak membuang waktu.
-- **Laboratorium ML (Clustering & Regresi):** Pemetaan kluster profil *encoding* dan prediksi rentang ukuran file wajar lintas *codec*.
-- **Simulator Hemat Storage & Bandwidth:** Menghitung estimasi kapasitas ruang penyimpanan yang bisa dihemat saat beralih dari `H.264` ke `HEVC` atau `AV1`.
+1. **Auto-Scan Perangkat + Speedtest Ringan + Tes Klip Codec:**
+   - Memindai dukungan `H.264`, `HEVC`, `VP9`, `AV1`, *Hardware Acceleration*, dan `HDR` otomatis via browser (`navigator.mediaCapabilities` & WebGL).
+   - **Uji Bandwidth / Speedtest Ringan** untuk mengecek apakah koneksi cukup untuk *streaming* bitrate video (dengan margin aman 1.25×–1.5×).
+   - **Tes Putar Klip Sampel (3 detik)** untuk mengukur *dropped frames* (`getVideoPlaybackQuality`) secara nyata di perangkat user.
+2. **Multi-Input Parser (MediaInfo / `.nfo`, Nama File, `ffprobe` JSON, Manual):**
+   - Mendukung *paste* teks standar **MediaInfo** / unggah file **`.nfo`** (mengekstrak Video, Audio, **Subtitle**, Durasi, Ukuran, & Bitrate asli), *batch* nama file (`guessit` & `anitopy`), serta output JSON `ffprobe`.
+3. **Evaluasi 3 Lapis + Rekomendasi 2 Jalur:**
+   - Menilai kecocokan **Video/Audio Codec**, **Risiko Subtitle Burn-in (`ASS`/`PGS`)**, dan **Kecukupan Bandwidth**.
+   - **Jalur Tanpa Konversi:** Rekomendasi *player* (`mpv`, `VLC`, `PotPlayer`), ekstensi (*HEVC Video Extensions*), pemakaian subtitle `.SRT`, atau pengaturan *Hardware Decoding*.
+   - **Jalur Perbaikan File:** Generator perintah `ffmpeg` paling ringan (*remux* `-c copy`, konversi audio `-c:v copy -c:a aac`, atau strip/ekstrak subtitle).
+4. **Laboratorium ML (Multi-Source Dataset Legal):**
+   - **Regresi Estimasi Ukuran Wajar:** Mendeteksi file yang terlalu boros (*bloated*) atau terlalu terkompresi (*over-compressed*).
+   - **K-Means Clustering + PCA 2D:** Mengelompokkan profil *encoding* (*Compact Mobile, Balanced Streaming, High-Bitrate Archival, Legacy Compatible*).
+5. **Simulator Hemat Storage & Riwayat Audit (SQLite):** Proyeksi penghematan GB/TB dan *bandwidth* saat migrasi *codec*, serta pencatatan riwayat audit di SQLite.
 
 ---
 
-## Rencana Struktur Proyek
+## Sumber Dataset Pelatihan (100% Legal & Multi-Sumber)
+Agar model ML akurat untuk codec lama maupun modern (`H.264`, `HEVC 10-bit`, `VP9`, `AV1`, 720p–4K), dataset dibangun dari gabungan 3 sumber terbuka:
+1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** Ratusan metadata video domain publik/terbuka dengan durasi dan ukuran aktual.
+2. **Dataset Riset Video Compression Terbuka:** Referensi benchmark modern lintas resolusi & kategori konten (**YouTube-UGC**, **SEPE-8K-Dataset**, **INRS Audiovisual Quality Dataset**).
+3. **Benchmark *Encoding Sweep* Lokal (`ffmpeg`/`ffprobe`):** Eksperimen terukur pada klip *open-source* (**Blender Open Movies / Xiph Derf's Collection**) untuk variasi `H.264`, `HEVC 8/10-bit`, `VP9`, `AV1`, dan format audio modern.
+
+*(Aplikasi tidak melakukan scraping ke situs tracker mana pun; pemrosesan teks MediaInfo/`.nfo` dilakukan murni atas teks yang dimasukkan sendiri oleh pengguna.)*
+
+---
+
+## Rencana Struktur Proyek (Flask)
 
 ```text
 mediaspec-iq/
-├── app.py                        # Halaman utama aplikasi Streamlit
-├── pages/
-│   ├── 1_Analyzer_and_Fixer.py   # Parsing metadata, cek kompatibilitas & generator ffmpeg
-│   ├── 2_Encoding_Clusters.py    # K-Means clustering profil encoding & visualisasi PCA 2D
-│   ├── 3_Size_Estimator.py       # Prediksi ukuran wajar lintas codec & deteksi anomali
-│   └── 4_Storage_Simulator.py    # Simulasi penghematan storage & bandwidth
-├── utils/
-│   ├── parser.py                 # Wrapper guessit, anitopy, dan validator ffprobe JSON
-│   ├── compatibility.py          # Aturan matriks kompatibilitas & builder perintah ffmpeg
-│   └── ml_models.py              # Loader model & pipeline inferensi scikit-learn
-├── notebooks/                    # Eksplorasi data, training clustering & regresi
-├── data/                         # Dataset metadata publik & benchmark ffprobe
-├── models/                       # File model terlatih (.pkl)
+├── app.py                        # Entry point aplikasi Flask
+├── config.py                     # Konfigurasi aplikasi & path SQLite
+├── core/
+│   ├── database.py               # Inisialisasi SQLite (device_profiles, audit_history, benchmarks)
+│   ├── parser.py                 # Parser MediaInfo/.nfo, guessit, anitopy, & JSON ffprobe
+│   ├── compatibility.py          # Evaluasi 3 lapis (codec, subtitle, bandwidth) & builder ffmpeg
+│   └── ml_service.py             # Inferensi model Regresi & K-Means (.pkl)
+├── scripts/
+│   └── build_dataset.py          # Pengumpulan & penggabungan multi-source dataset legal
+├── notebooks/
+│   └── train_models.ipynb        # EDA, training K-Means + PCA & Regresi ukuran file
+├── data/                         # Dataset CSV bersih multi-sumber
+├── models/                       # Model terlatih (.pkl)
+├── templates/                    # Template Jinja2 (base, index, benchmarks, simulator, history)
+├── static/
+│   ├── css/                      # Styling UI
+│   ├── js/                       # MediaCapabilities scanner, speedtest, sample player & Chart.js
+│   └── samples/                  # Klip uji open-source kecil (3 detik) untuk tes playback
+├── DESIGN.md                     # Flowchart lengkap & Wireframe UI
 ├── requirements.txt
 ├── .gitignore
 ├── README.md
@@ -83,9 +111,10 @@ mediaspec-iq/
 
 ## Teknologi yang Digunakan
 
-- **Web & Visualisasi:** `Streamlit`, `Pandas`, `NumPy`, `Plotly`
-- **Parsing & Metadata:** `guessit`, `anitopy`, skema JSON `ffprobe`, API publik (`TMDB` / `AniList`)
-- **Machine Learning:** `scikit-learn`, `joblib`
+- **Backend & Database:** Python, `Flask`, `Jinja2`, `SQLite`
+- **Frontend & Browser Diagnostics:** HTML5, Tailwind CSS (CDN), Vanilla JS, **Media Capabilities API**, `getVideoPlaybackQuality()`, `Chart.js` / `Plotly.js`
+- **Metadata Parsing:** Parser teks **MediaInfo / `.nfo`**, `guessit`, `anitopy`, skema JSON `ffprobe`, `requests`
+- **Data Science & ML:** `pandas`, `numpy`, `scikit-learn`, `joblib`
 
 ---
 
@@ -106,17 +135,19 @@ source venv/bin/activate
 # 3. Install dependensi
 pip install -r requirements.txt
 
-# 4. Jalankan aplikasi Streamlit
-streamlit run app.py
+# 4. Jalankan server Flask
+python app.py
 ```
+
+Akses aplikasi melalui browser di `http://127.0.0.1:5000`.
 
 ---
 
 ## Roadmap Pengembangan
 
-- [x] Perumusan konsep, analisis celah (*research gap*), dan inisialisasi repositori
-- [ ] Pengumpulan dataset metadata teknis (katalog publik, sampel `ffprobe`, dan pengayaan API durasi/kategori)
-- [ ] Modul parser (`guessit` + `anitopy`) dan validator JSON `ffprobe`
-- [ ] Matriks kompatibilitas perangkat & generator perintah `ffmpeg`
-- [ ] Pelatihan & evaluasi model Regresi (estimasi ukuran) dan K-Means (kluster profil encoding)
-- [ ] Implementasi antarmuka Streamlit multipage lengkap
+- [x] Perumusan konsep 5W+1H, *research gap*, flowchart 3 lapis, dan wireframe UI (`DESIGN.md`)
+- [ ] Pipeline pengumpulan multi-source dataset legal (`scripts/build_dataset.py`)
+- [ ] Skema database SQLite (`device_profiles`, `audit_history`, `media_benchmarks`)
+- [ ] Parser teks MediaInfo / `.nfo`, `guessit`/`anitopy`, `ffprobe` JSON & mesin evaluasi 3 lapis
+- [ ] Pelatihan model ML (Regresi estimasi ukuran & K-Means profil encoding)
+- [ ] Implementasi penuh Flask UI + Browser Auto-Scan + Speedtest + Sample Playback Test
