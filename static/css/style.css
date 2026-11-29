@@ -1,0 +1,555 @@
+:root,
+[data-theme="light"] {
+  --bg-canvas: #E8E6E1;
+  --bg-deck: #F4F3EF;
+  --bg-well: #DFDDD6;
+  --bg-oled: #191C1F;
+  --border-bevel: #C9C5BC;
+  --border-top-highlight: #FFFFFF;
+  --text-primary: #1C1E21;
+  --text-muted: #52565C;
+  --text-oled: #EDF0F2;
+  --accent: #C2410C;
+  --accent-hover: #A83609;
+  --on-accent: #FFFFFF;
+  --accent-shadow: #7A2706;
+  --pass-bg: #DCFCE7;
+  --pass-text: #166534;
+  --warn-bg: #FEF3C7;
+  --warn-text: #92400E;
+  --fail-bg: #FEE2E2;
+  --fail-text: #991B1B;
+  --focus-ring: #C2410C;
+  --deck-shadow: 0 2px 0 rgba(28, 30, 33, 0.08);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #16181B;
+  --bg-deck: #202327;
+  --bg-well: #111316;
+  --bg-oled: #0D0F12;
+  --border-bevel: #2E3339;
+  --border-top-highlight: #32373E;
+  --text-primary: #ECEEF0;
+  --text-muted: #A1A7B0;
+  --text-oled: #EDF0F2;
+  --accent: #C2410C;
+  --accent-hover: #D94E14;
+  --on-accent: #FFFFFF;
+  --accent-shadow: #6A2104;
+  --pass-bg: #143022;
+  --pass-text: #86EFAC;
+  --warn-bg: #332510;
+  --warn-text: #FCD34D;
+  --fail-bg: #3A1717;
+  --fail-text: #FCA5A5;
+  --focus-ring: #F97316;
+  --deck-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+.mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Base-layer interaction affordances (R-32, R-39) */
+a[href],
+button,
+summary,
+select,
+label[for],
+input[type="checkbox"],
+input[type="radio"] {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--bg-oled);
+  color: var(--text-oled);
+  padding: 10px 16px;
+  z-index: 1000;
+}
+
+.skip-link:focus {
+  left: 16px;
+  top: 16px;
+}
+
+/* Top Navigation Bar */
+.top-nav {
+  background-color: var(--bg-deck);
+  border-bottom: 1px solid var(--border-bevel);
+  box-shadow: var(--deck-shadow);
+}
+
+.nav-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text-primary);
+  min-height: 44px;
+}
+
+.chassis-mark {
+  background-color: var(--bg-oled);
+  color: var(--text-oled);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-item {
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 10px 14px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.nav-item:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-well);
+}
+
+.nav-item.is-active {
+  color: var(--text-primary);
+  font-weight: 600;
+  background-color: var(--bg-well);
+  border-color: var(--border-bevel);
+}
+
+.mobile-only {
+  display: none;
+}
+
+/* Main Layout */
+.page-container {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+}
+
+.page-header {
+  margin-bottom: 22px;
+}
+
+.page-header h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.page-subtitle {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+/* Minimal Tactile Raised Deck & Recessed Well */
+.deck {
+  background-color: var(--bg-deck);
+  border: 1px solid var(--border-bevel);
+  box-shadow: inset 0 1px 0 var(--border-top-highlight), var(--deck-shadow);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.well {
+  background-color: var(--bg-well);
+  border: 1px solid var(--border-bevel);
+  border-radius: 6px;
+  padding: 14px;
+}
+
+.oled-box {
+  background-color: var(--bg-oled);
+  color: var(--text-oled);
+  border: 1px solid var(--border-bevel);
+  border-radius: 6px;
+  padding: 14px 16px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Tactile Keycap Buttons */
+.btn-primary,
+.btn-secondary {
+  font-family: inherit;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  border: 1px solid var(--accent-shadow);
+  box-shadow: 0 2px 0 var(--accent-shadow);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--accent-shadow);
+}
+
+.btn-secondary {
+  background-color: var(--bg-deck);
+  color: var(--text-primary);
+  font-weight: 500;
+  border: 1px solid var(--border-bevel);
+  box-shadow: var(--deck-shadow);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-well);
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Status Chips (paired with explicit text) */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.status-chip {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+}
+
+.status-pass {
+  background-color: var(--pass-bg);
+  color: var(--pass-text);
+  border-color: var(--pass-text);
+}
+
+.status-warn {
+  background-color: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-text);
+}
+
+.status-fail {
+  background-color: var(--fail-bg);
+  color: var(--fail-text);
+  border-color: var(--fail-text);
+}
+
+/* Forms & Inputs */
+.field-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.text-input,
+.select-input,
+.textarea-input {
+  width: 100%;
+  background-color: var(--bg-well);
+  color: var(--text-primary);
+  border: 1px solid var(--border-bevel);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  min-height: 44px;
+}
+
+.textarea-input {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+  min-height: 150px;
+  resize: vertical;
+}
+
+/* Grid Helpers */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.flex-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Tabs */
+.tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tab-btn {
+  background-color: var(--bg-well);
+  color: var(--text-primary);
+  border: 1px solid var(--border-bevel);
+  border-radius: 6px;
+  padding: 9px 14px;
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tab-btn.is-active {
+  background-color: var(--bg-oled);
+  color: var(--text-oled);
+  border-color: var(--bg-oled);
+  font-weight: 600;
+}
+
+/* Tables */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-bevel);
+}
+
+.data-table th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* States: Empty / Loading / Error */
+.state-box {
+  padding: 18px;
+  border-radius: 6px;
+  border: 1px solid var(--border-bevel);
+  background-color: var(--bg-well);
+  font-size: 14px;
+}
+
+.state-error {
+  background-color: var(--fail-bg);
+  color: var(--fail-text);
+  border-color: var(--fail-text);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 18, 21, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 900;
+}
+
+.modal-panel {
+  background-color: var(--bg-deck);
+  border: 1px solid var(--border-bevel);
+  border-radius: 8px;
+  max-width: 640px;
+  width: 100%;
+  padding: 20px;
+}
+
+.sample-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: var(--bg-oled);
+  border-radius: 6px;
+}
+
+/* KPI Value */
+.kpi-label {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 4px;
+}
+
+.kpi-value {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.chart-box {
+  position: relative;
+  width: 100%;
+  height: 290px;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border-bevel);
+  padding: 18px 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.footer-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.footer-inner p {
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  .nav-links {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 8px;
+  }
+
+  .nav-links.is-open {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

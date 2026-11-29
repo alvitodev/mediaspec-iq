@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MediaSpec IQ{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
+
+  <header class="top-nav">
+    <div class="nav-inner">
+      <a class="brand-link" href="{{ url_for('index') }}">
+        <span class="chassis-mark">MS-IQ</span>
+        <span class="brand-name">MediaSpec IQ</span>
+      </a>
+
+      <button type="button" id="mobile-menu-btn" class="btn-secondary mobile-only" aria-expanded="false" aria-controls="primary-nav" aria-label="Buka menu navigasi">
+        Menu
+      </button>
+
+      <nav id="primary-nav" class="nav-links" aria-label="Navigasi utama">
+        <a href="{{ url_for('index') }}" class="nav-item {% if active_page == 'analyzer' %}is-active{% endif %}">Analyzer</a>
+        <a href="{{ url_for('benchmarks') }}" class="nav-item {% if active_page == 'benchmarks' %}is-active{% endif %}">ML &amp; Benchmarks</a>
+        <a href="{{ url_for('simulator') }}" class="nav-item {% if active_page == 'simulator' %}is-active{% endif %}">Simulator</a>
+        <a href="{{ url_for('history') }}" class="nav-item {% if active_page == 'history' %}is-active{% endif %}">Riwayat</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" id="theme-toggle-btn" class="btn-secondary" aria-pressed="false">
+          Mode Gelap
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>MediaSpec IQ. Dataset pelatihan bersumber dari Internet Archive Public API dan eksperimen benchmark lokal ffmpeg/ffprobe.</p>
+    </div>
+  </footer>
+</body>
+</html>

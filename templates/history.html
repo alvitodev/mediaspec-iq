@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}MediaSpec IQ | Riwayat Audit &amp; Sistem Lokal{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1>Riwayat Audit &amp; Pemeriksaan Sistem Lokal</h1>
+  <p class="page-subtitle">Pantau ketersediaan ffmpeg/ffprobe pada mesin lokal dan telusuri riwayat diagnosa yang tersimpan di SQLite.</p>
+</section>
+
+<section class="deck" aria-label="Pemeriksaan Lingkungan Lokal">
+  <p class="field-label mono">PEMERIKSAAN LINGKUNGAN LOKAL (SELF-HOSTED)</p>
+  <div id="local-check-chips" class="chip-row" aria-live="polite">
+    <span class="status-chip status-warn">Memeriksa sistem lokal...</span>
+  </div>
+</section>
+
+<section class="deck">
+  <div class="flex-between" style="margin-bottom:14px;">
+    <h2 style="margin:0; font-size:18px;">Riwayat Audit Tersimpan (SQLite)</h2>
+    <div class="flex-row">
+      <div>
+        <label for="history-filter" class="field-label" style="margin:0 0 4px;">Filter Status</label>
+        <select id="history-filter" class="select-input" style="min-width:190px;">
+          <option value="ALL">Semua Status</option>
+          <option value="DIRECT_PLAY">Direct Play Ready</option>
+          <option value="LIGHT_FIX">Audio / Remux / Sub Fix</option>
+          <option value="FULL_TRANSCODE">Full Transcode Risk</option>
+        </select>
+      </div>
+      <div>
+        <label for="history-search" class="field-label" style="margin:0 0 4px;">Cari Judul / Codec</label>
+        <input type="text" id="history-search" class="text-input" placeholder="Ketik kata kunci...">
+      </div>
+    </div>
+  </div>
+
+  <div id="history-loading" class="state-box" aria-live="polite">Memuat riwayat audit dari database SQLite...</div>
+  <div id="history-empty" class="state-box hidden">Belum ada riwayat audit yang cocok. Jalankan pengecekan di halaman Analyzer terlebih dahulu.</div>
+  <div id="history-error" class="state-box state-error hidden" role="alert"></div>
+
+  <div id="history-table-wrap" class="table-wrap hidden">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Sumber / Judul</th>
+          <th>Target Perangkat</th>
+          <th>Spesifikasi</th>
+          <th>Status</th>
+          <th>Skor</th>
+          <th>Waktu</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="history-table-body"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

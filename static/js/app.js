@@ -1,0 +1,596 @@
+(() => {
+  // 1. Theme Toggle (Light Chassis / Dark Rack)
+  const themeBtn = document.getElementById("theme-toggle-btn");
+  const rootEl = document.documentElement;
+  const applyTheme = (mode) => {
+    rootEl.setAttribute("data-theme", mode);
+    localStorage.setItem("mediaspec_theme", mode);
+    if (themeBtn) {
+      themeBtn.textContent = mode === "dark" ? "Mode Terang" : "Mode Gelap";
+      themeBtn.setAttribute("aria-pressed", mode === "dark" ? "true" : "false");
+    }
+  };
+  applyTheme(localStorage.getItem("mediaspec_theme") || "light");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = rootEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+    });
+  }
+
+  // Mobile Nav Toggle
+  const mobileBtn = document.getElementById("mobile-menu-btn");
+  const primaryNav = document.getElementById("primary-nav");
+  if (mobileBtn && primaryNav) {
+    mobileBtn.addEventListener("click", () => {
+      const open = primaryNav.classList.toggle("is-open");
+      mobileBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
+  // Helper: HTML escape
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // 2. Analyzer Page Logic
+  const deviceSummary = document.getElementById("device-summary");
+  const codecChipRow = document.getElementById("codec-chip-row");
+  let liveBrowserCaps = { userAgent: navigator.userAgent, h264: {}, hevc: {}, vp9: {}, av1: {}, hdr: false, audio: {} };
+  let measuredMbps = null;
+
+  async function scanBrowserCapabilities() {
+    if (!deviceSummary || !codecChipRow) return;
+    let gpuName = "GPU Standar";
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      if (gl) {
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        if (dbg) gpuName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || gpuName;
+      }
+    } catch (_) {}
+
+    const checkVideo = async (contentType) => {
+      if (!navigator.mediaCapabilities?.decodingInfo) return { supported: false, powerEfficient: false };
+      try {
+        return await navigator.mediaCapabilities.decodingInfo({
+          type: "file",
+          video: { contentType, width: 1920, height: 1080, bitrate: 4000000, framerate: 30 },
+        });
+      } catch (_) {
+        return { supported: false, powerEfficient: false };
+      }
+    };
+
+    const [h264, hevc8, hevc10, vp9, av1] = await Promise.all([
+      checkVideo('video/mp4; codecs="avc1.640028"'),
+      checkVideo('video/mp4; codecs="hvc1.1.6.L120.90"'),
+      checkVideo('video/mp4; codecs="hev1.2.4.L120.90"'),
+      checkVideo('video/webm; codecs="vp09.00.41.08"'),
+      checkVideo('video/mp4; codecs="av01.0.08M.08"'),
+    ]);
+
+    const hdrSupport = window.matchMedia && window.matchMedia("(dynamic-range: high)").matches;
+    const audioTest = document.createElement("audio");
+    const audioCaps = {
+      opus: Boolean(audioTest.canPlayType('audio/ogg; codecs="opus"')),
+      flac: Boolean(audioTest.canPlayType("audio/flac")),
+      vorbis: Boolean(audioTest.canPlayType('audio/ogg; codecs="vorbis"')),
+      ac3: Boolean(audioTest.canPlayType('audio/mp4; codecs="ac-3"')),
+      eac3: Boolean(audioTest.canPlayType('audio/mp4; codecs="ec-3"')),
+    };
+
+    liveBrowserCaps = {
+      userAgent: navigator.userAgent,
+      h264: { supported: h264.supported, powerEfficient: h264.powerEfficient },
+      hevc: { supported: hevc8.supported || hevc10.supported, tenBit: hevc10.supported, powerEfficient: hevc8.powerEfficient || hevc10.powerEfficient },
+      vp9: { supported: vp9.supported, powerEfficient: vp9.powerEfficient },
+      av1: { supported: av1.supported, powerEfficient: av1.powerEfficient },
+      hdr: hdrSupport,
+      audio: audioCaps,
+    };
+
+    const netText = measuredMbps ? `${measuredMbps.toFixed(1)} Mbps` : "Belum diuji";
+    deviceSummary.textContent = `Layar: ${window.screen.width}x${window.screen.height} | GPU: ${gpuName.slice(0, 42)} | Jaringan: ${netText}`;
+
+    const mkChip = (label, res) => {
+      if (!res.supported) return `<span class="status-chip status-fail">${label}: TIDAK DIDUKUNG</span>`;
+      if (res.powerEfficient) return `<span class="status-chip status-pass">${label}: HW DECODE</span>`;
+      return `<span class="status-chip status-warn">${label}: SW DECODE</span>`;
+    };
+    codecChipRow.innerHTML = [
+      mkChip("H.264", h264),
+      mkChip("HEVC", liveBrowserCaps.hevc),
+      mkChip("VP9", vp9),
+      mkChip("AV1", av1),
+      hdrSupport
+        ? '<span class="status-chip status-pass">HDR: DIDUKUNG</span>'
+        : '<span class="status-chip status-warn">HDR: SDR ONLY</span>',
+    ].join("");
+  }
+
+  scanBrowserCapabilities();
+
+  // Speedtest button
+  const speedBtn = document.getElementById("run-speedtest-btn");
+  const bwInput = document.getElementById("bandwidth-input");
+  if (speedBtn) {
+    speedBtn.addEventListener("click", async () => {
+      speedBtn.disabled = true;
+      speedBtn.textContent = "Mengukur...";
+      try {
+        const t0 = performance.now();
+        const resp = await fetch(`/api/speedtest-payload?t=${Date.now()}`, { cache: "no-store" });
+        const buf = await resp.arrayBuffer();
+        const dt = Math.max(0.01, (performance.now() - t0) / 1000);
+        measuredMbps = (buf.byteLength * 8) / (dt * 1_000_000);
+        if (bwInput) bwInput.value = measuredMbps.toFixed(1);
+        await scanBrowserCapabilities();
+      } catch (err) {
+        if (deviceSummary) deviceSummary.textContent = `Gagal mengukur speedtest: ${err.message}`;
+      } finally {
+        speedBtn.disabled = false;
+        speedBtn.textContent = "Uji Speedtest";
+      }
+    });
+  }
+
+  // 3-Second Sample Playback Test Modal
+  const clipModal = document.getElementById("clip-modal");
+  const openClipBtn = document.getElementById("open-clip-test-btn");
+  const closeClipBtn = document.getElementById("close-clip-modal-btn");
+  const sampleVideo = document.getElementById("sample-test-video");
+  const clipOut = document.getElementById("clip-telemetry-out");
+
+  if (clipModal && openClipBtn && closeClipBtn && sampleVideo) {
+    const closeClipModal = () => {
+      sampleVideo.pause();
+      clipModal.classList.add("hidden");
+      openClipBtn.focus();
+    };
+    openClipBtn.addEventListener("click", () => {
+      clipModal.classList.remove("hidden");
+      closeClipBtn.focus();
+    });
+    closeClipBtn.addEventListener("click", closeClipModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !clipModal.classList.contains("hidden")) closeClipModal();
+    });
+
+    document.querySelectorAll(".clip-select-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const src = btn.getAttribute("data-src");
+        const label = btn.getAttribute("data-label");
+        clipOut.textContent = `Memuat dan memutar klip ${label}...`;
+        sampleVideo.src = src;
+        sampleVideo.currentTime = 0;
+        sampleVideo.play().catch((e) => {
+          clipOut.textContent = `Gagal memutar ${label} di browser ini: ${e.message}`;
+        });
+        sampleVideo.onended = () => {
+          const q = sampleVideo.getVideoPlaybackQuality ? sampleVideo.getVideoPlaybackQuality() : null;
+          if (q) {
+            clipOut.textContent = `Hasil ${label} -> Total Frame: ${q.totalVideoFrames} | Dropped Frames: ${q.droppedVideoFrames} | Status: ${q.droppedVideoFrames <= 2 ? "Lancar" : "Terdeteksi Frame Drop"}`;
+          } else {
+            clipOut.textContent = `Klip ${label} selesai diputar tanpa error.`;
+          }
+        };
+      });
+    });
+  }
+
+  // Input Mode Tabs
+  let currentMode = "mediainfo";
+  const textPanel = document.getElementById("text-input-panel");
+  const manualPanel = document.getElementById("manual-input-panel");
+  const textArea = document.getElementById("media-text-input");
+  const inputLabel = document.getElementById("media-input-label");
+  const nfoUpload = document.getElementById("nfo-file-input");
+  const fillSampleBtn = document.getElementById("fill-sample-btn");
+
+  const modeMeta = {
+    mediainfo: "Tempel laporan teks MediaInfo atau unggah berkas .nfo dari komputermu:",
+    filename: "Masukkan 1 atau beberapa nama berkas video (1 baris = 1 berkas untuk dibanding):",
+    ffprobe: "Tempel output JSON dari perintah ffprobe -v quiet -print_format json -show_format -show_streams:",
+  };
+
+  document.querySelectorAll(".tab-btn[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentMode = btn.getAttribute("data-mode");
+      document.querySelectorAll(".tab-btn[data-mode]").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      if (currentMode === "manual") {
+        textPanel.classList.add("hidden");
+        manualPanel.classList.remove("hidden");
+      } else {
+        manualPanel.classList.add("hidden");
+        textPanel.classList.remove("hidden");
+        inputLabel.textContent = modeMeta[currentMode] || "";
+      }
+    });
+  });
+
+  if (nfoUpload && textArea) {
+    nfoUpload.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        textArea.value = String(reader.result || "");
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  if (fillSampleBtn && textArea) {
+    fillSampleBtn.addEventListener("click", () => {
+      if (currentMode === "filename") {
+        textArea.value = [
+          "Open.Documentary.2024.1080p.BluRay.HEVC.10bit.DTS-HD.mkv",
+          "Open.Documentary.2024.1080p.WEB-DL.H264.AAC.mp4",
+          "Open.Documentary.2024.2160p.UHD.AV1.10bit.Opus.webm",
+        ].join("\n");
+      } else {
+        textArea.value = [
+          "General",
+          "Complete name : Open_Documentary_1080p.mkv",
+          "Format : Matroska",
+          "File size : 3.20 GiB",
+          "Duration : 1 h 45 min",
+          "",
+          "Video",
+          "Format : HEVC",
+          "Bit depth : 10 bits",
+          "Width : 1 920 pixels",
+          "Height : 1 080 pixels",
+          "Bit rate : 3 850 kb/s",
+          "",
+          "Audio",
+          "Format : DTS-HD MA",
+          "Channel(s) : 6 channels",
+          "",
+          "Text",
+          "Format : PGS",
+        ].join("\n");
+      }
+    });
+  }
+
+  // Run Analysis
+  const analyzeBtn = document.getElementById("analyze-btn");
+  const stateEmpty = document.getElementById("analyzer-state-empty");
+  const stateLoading = document.getElementById("analyzer-state-loading");
+  const stateError = document.getElementById("analyzer-state-error");
+  const resultsWrap = document.getElementById("analyzer-results");
+
+  if (analyzeBtn) {
+    analyzeBtn.addEventListener("click", async () => {
+      stateEmpty.classList.add("hidden");
+      stateError.classList.add("hidden");
+      resultsWrap.classList.add("hidden");
+      stateLoading.classList.remove("hidden");
+      analyzeBtn.disabled = true;
+
+      const body = {
+        mode: currentMode,
+        target_profile: document.getElementById("target-profile-select").value,
+        bandwidth_mbps: document.getElementById("bandwidth-input").value || null,
+        browser_caps: liveBrowserCaps,
+      };
+      if (currentMode === "manual") {
+        body.title = document.getElementById("man-title").value;
+        body.resolution_label = document.getElementById("man-res").value;
+        body.video_codec = document.getElementById("man-vcodec").value;
+        body.bit_depth = document.getElementById("man-bdepth").value;
+        body.audio_codec = document.getElementById("man-acodec").value;
+        body.subtitle_format = document.getElementById("man-sub").value;
+        body.container = document.getElementById("man-container").value;
+        body.duration_min = document.getElementById("man-dur").value;
+        body.size_mb = document.getElementById("man-size").value;
+      } else {
+        body.content = textArea.value;
+      }
+
+      try {
+        const resp = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Terjadi kesalahan saat menganalisis.");
+
+        const p = data.primary;
+        const sp = p.spec;
+        const ev = p.evaluation;
+        const ml = p.ml;
+
+        const cls = ev.verdict_code === "DIRECT_PLAY" ? "status-pass" : ev.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
+        document.getElementById("verdict-badge-wrap").innerHTML = `<span class="status-chip ${cls}">${esc(ev.verdict_label)} (Skor ${ev.compat_score}/100)</span>`;
+        document.getElementById("verdict-details").textContent = [
+          `Target     : ${p.profile}`,
+          `Video      : ${sp.video_codec} ${sp.bit_depth}-bit (${sp.resolution_label}) -> ${ev.checks.video_ok ? "Didukung" : "Tidak Didukung"}`,
+          `Audio      : ${sp.audio_codec} -> ${ev.checks.audio_ok ? "Didukung" : "Perlu Konversi"}`,
+          `Subtitle   : ${sp.subtitle_format} -> ${ev.checks.subtitle_ok ? "Aman" : "Risiko Burn-in Transcode"}`,
+          `Kontainer  : .${sp.container} -> ${ev.checks.container_ok ? "Didukung" : "Perlu Remux"}`,
+        ].join("\n");
+
+        const issuesUl = document.getElementById("verdict-issues");
+        issuesUl.innerHTML = ev.issues.length
+          ? ev.issues.map((i) => `<li>${esc(i)}</li>`).join("")
+          : "<li>Tidak ditemukan masalah kompatibilitas pada target perangkat yang dipilih.</li>";
+
+        const mlCls = ev.checks.bandwidth_ok ? "status-pass" : "status-fail";
+        document.getElementById("ml-badge-wrap").innerHTML = `<span class="status-chip ${mlCls}">${esc(ml.efficiency_label)}</span>`;
+        document.getElementById("ml-details").textContent = [
+          `Kluster Profil : ${ml.cluster_label || "N/A"}`,
+          `Bitrate Video  : ${ev.video_mbps ? ev.video_mbps + " Mbps" : "Tidak tersedia (estimasi ML: " + ((ml.predicted_bitrate_kbps || 0) / 1000).toFixed(2) + " Mbps)"}`,
+          `Ukuran Aktual  : ${sp.size_mb ? sp.size_mb + " MB" : "Tidak dicantumkan"}`,
+          `Rentang Wajar  : ${ml.expected_range_mb ? ml.expected_range_mb[0] + " - " + ml.expected_range_mb[1] + " MB" : "Butuh durasi untuk estimasi ukuran"}`,
+        ].join("\n");
+        document.getElementById("bandwidth-summary").textContent = ev.bandwidth_note;
+
+        document.getElementById("player-tips-list").innerHTML = ev.player_tips.map((t) => `<li>${esc(t)}</li>`).join("");
+        document.getElementById("ffmpeg-reason").textContent = ev.ffmpeg_reason;
+        document.getElementById("ffmpeg-cmd-box").textContent = ev.ffmpeg_command;
+
+        const batchDeck = document.getElementById("batch-table-deck");
+        const batchBody = document.getElementById("batch-table-body");
+        if (data.is_batch) {
+          batchDeck.classList.remove("hidden");
+          batchBody.innerHTML = data.items
+            .map((it) => `<tr><td>${esc(it.spec.title)}</td><td>${esc(it.spec.resolution_label)}</td><td>${esc(it.spec.video_codec)} ${it.spec.bit_depth}-bit</td><td>${esc(it.spec.audio_codec)}</td><td>${esc(it.evaluation.verdict_label)}</td><td class="mono">${it.evaluation.compat_score}</td></tr>`)
+            .join("");
+        } else {
+          batchDeck.classList.add("hidden");
+        }
+
+        resultsWrap.classList.remove("hidden");
+      } catch (err) {
+        stateError.textContent = err.message;
+        stateError.classList.remove("hidden");
+      } finally {
+        stateLoading.classList.add("hidden");
+        analyzeBtn.disabled = false;
+      }
+    });
+  }
+
+  const copyBtn = document.getElementById("copy-ffmpeg-btn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      const cmd = document.getElementById("ffmpeg-cmd-box")?.textContent || "";
+      if (!cmd) return;
+      await navigator.clipboard.writeText(cmd);
+      copyBtn.textContent = "Tersalin";
+      setTimeout(() => { copyBtn.textContent = "Salin Perintah"; }, 1500);
+    });
+  }
+
+  // 3. Benchmarks Page Logic
+  const pcaCanvas = document.getElementById("pca-cluster-chart");
+  const codecCanvas = document.getElementById("codec-dist-chart");
+  if (pcaCanvas && codecCanvas) {
+    (async () => {
+      const loading = document.getElementById("benchmarks-loading");
+      const errBox = document.getElementById("benchmarks-error");
+      const chartsWrap = document.getElementById("benchmarks-charts");
+      try {
+        const resp = await fetch("/api/benchmarks-data");
+        const data = await resp.json();
+        if (!resp.ok) throw new Error("Gagal memuat data benchmark.");
+        const groups = {};
+        for (const r of data.rows) {
+          const lbl = r.cluster_label || "Unassigned";
+          if (!groups[lbl]) groups[lbl] = [];
+          groups[lbl].push({ x: r.pca_x, y: r.pca_y });
+        }
+        const palette = ["#C2410C", "#1D4ED8", "#15803D", "#7E22CE"];
+        const datasets = Object.entries(groups).map(([lbl, pts], i) => ({
+          label: lbl,
+          data: pts,
+          backgroundColor: palette[i % palette.length],
+          pointRadius: 4,
+        }));
+        new Chart(pcaCanvas, {
+          type: "scatter",
+          data: { datasets },
+          options: { responsive: true, maintainAspectRatio: false },
+        });
+
+        const dist = data.metrics?.codec_distribution || {};
+        new Chart(codecCanvas, {
+          type: "bar",
+          data: {
+            labels: Object.keys(dist),
+            datasets: [{ label: "Jumlah Sampel", data: Object.values(dist), backgroundColor: "#C2410C" }],
+          },
+          options: { responsive: true, maintainAspectRatio: false },
+        });
+
+        loading.classList.add("hidden");
+        chartsWrap.classList.remove("hidden");
+      } catch (err) {
+        loading.classList.add("hidden");
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    })();
+
+    const estBtn = document.getElementById("run-estimator-btn");
+    const estOut = document.getElementById("estimator-output");
+    if (estBtn && estOut) {
+      estBtn.addEventListener("click", async () => {
+        estBtn.disabled = true;
+        estOut.textContent = "Menghitung estimasi model Regresi...";
+        try {
+          const resp = await fetch("/api/predict-size", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              duration_min: document.getElementById("est-dur").value,
+              resolution_label: document.getElementById("est-res").value,
+              content_type: document.getElementById("est-type").value,
+              audio_codec: document.getElementById("est-audio").value,
+            }),
+          });
+          const data = await resp.json();
+          estOut.textContent = data.predictions
+            .map((p) => `${p.video_codec.padEnd(6)} (${p.bit_depth}-bit) -> ~${p.size_mb} MB  (${p.bitrate_mbps} Mbps)`)
+            .join("\n");
+        } catch (err) {
+          estOut.textContent = `Gagal menghitung: ${err.message}`;
+        } finally {
+          estBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // 4. Simulator Page Logic
+  const simBtn = document.getElementById("run-sim-btn");
+  let simChart = null;
+  if (simBtn) {
+    simBtn.addEventListener("click", async () => {
+      const simEmpty = document.getElementById("sim-empty");
+      const simErr = document.getElementById("sim-error");
+      const simRes = document.getElementById("sim-results");
+      simEmpty.classList.add("hidden");
+      simErr.classList.add("hidden");
+      simBtn.disabled = true;
+
+      try {
+        const count = Number(document.getElementById("sim-count").value || 100);
+        const dur = Number(document.getElementById("sim-dur").value || 45);
+        const srcCodec = document.getElementById("sim-src-codec").value;
+        const dstCodec = document.getElementById("sim-dst-codec").value;
+
+        const resp = await fetch("/api/predict-size", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            duration_min: dur,
+            resolution_label: document.getElementById("sim-res").value,
+            content_type: document.getElementById("sim-type").value,
+            audio_codec: "AAC",
+          }),
+        });
+        const data = await resp.json();
+        const srcRow = data.predictions.find((p) => p.video_codec === srcCodec);
+        const dstRow = data.predictions.find((p) => p.video_codec === dstCodec);
+        const srcGB = (srcRow.size_mb * count) / 1024;
+        const dstGB = (dstRow.size_mb * count) / 1024;
+        const diffGB = srcGB - dstGB;
+        const pct = srcGB > 0 ? (diffGB / srcGB) * 100 : 0;
+
+        document.getElementById("sim-src-gb").textContent = `${srcGB.toFixed(1)} GB`;
+        document.getElementById("sim-dst-gb").textContent = `${dstGB.toFixed(1)} GB`;
+        document.getElementById("sim-save-gb").textContent = `${diffGB >= 0 ? "+" : ""}${diffGB.toFixed(1)} GB (${pct.toFixed(1)}%)`;
+
+        document.getElementById("sim-tradeoff-note").textContent =
+          `Bitrate rata-rata berubah dari ${srcRow.bitrate_mbps} Mbps (${srcCodec}) menjadi ${dstRow.bitrate_mbps} Mbps (${dstCodec}). ` +
+          (dstCodec === "AV1" || dstCodec === "HEVC"
+            ? "Catatan kompatibilitas: pastikan perangkat pemutar atau Smart TV mendukung dekoder hardware HEVC/AV1 agar tidak memicu server transcoding."
+            : "Catatan kompatibilitas: H.264 memiliki dukungan terluas pada perangkat lama.");
+
+        const ctx = document.getElementById("sim-bar-chart");
+        if (simChart) simChart.destroy();
+        simChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: [`Asal (${srcCodec})`, `Target (${dstCodec})`],
+            datasets: [{ label: "Total Storage (GB)", data: [Number(srcGB.toFixed(1)), Number(dstGB.toFixed(1))], backgroundColor: ["#52565C", "#C2410C"] }],
+          },
+          options: { responsive: true, maintainAspectRatio: false },
+        });
+        simRes.classList.remove("hidden");
+      } catch (err) {
+        simErr.textContent = `Gagal menjalankan simulasi: ${err.message}`;
+        simErr.classList.remove("hidden");
+      } finally {
+        simBtn.disabled = false;
+      }
+    });
+  }
+
+  // 5. History & Local System Check Page Logic
+  const localChips = document.getElementById("local-check-chips");
+  const histBody = document.getElementById("history-table-body");
+  if (localChips && histBody) {
+    fetch("/api/local-check")
+      .then((r) => r.json())
+      .then((d) => {
+        localChips.innerHTML = [
+          `<span class="status-chip status-pass">OS: ${esc(d.os)}</span>`,
+          `<span class="status-chip status-pass">PYTHON: ${esc(d.python_version)}</span>`,
+          d.ffmpeg_installed
+            ? '<span class="status-chip status-pass">FFMPEG: TERPASANG</span>'
+            : '<span class="status-chip status-warn">FFMPEG: TIDAK DITEMUKAN</span>',
+          d.ffprobe_installed
+            ? '<span class="status-chip status-pass">FFPROBE: TERPASANG</span>'
+            : '<span class="status-chip status-warn">FFPROBE: TIDAK DITEMUKAN</span>',
+        ].join("");
+      })
+      .catch(() => {
+        localChips.innerHTML = '<span class="status-chip status-fail">GAGAL MEMERIKSA SISTEM LOKAL</span>';
+      });
+
+    const filterSel = document.getElementById("history-filter");
+    const searchInput = document.getElementById("history-search");
+    const loadHistory = async () => {
+      const loading = document.getElementById("history-loading");
+      const empty = document.getElementById("history-empty");
+      const errBox = document.getElementById("history-error");
+      const wrap = document.getElementById("history-table-wrap");
+      loading.classList.remove("hidden");
+      empty.classList.add("hidden");
+      errBox.classList.add("hidden");
+      wrap.classList.add("hidden");
+
+      try {
+        const status = filterSel.value;
+        const q = searchInput.value.trim();
+        const resp = await fetch(`/api/history?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`);
+        const data = await resp.json();
+        loading.classList.add("hidden");
+        if (!data.items.length) {
+          empty.classList.remove("hidden");
+          return;
+        }
+        histBody.innerHTML = data.items
+          .map((row) => {
+            const cls = row.verdict_code === "DIRECT_PLAY" ? "status-pass" : row.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
+            return `<tr>
+              <td>${esc(row.media_title)}</td>
+              <td>${esc(row.target_profile)}</td>
+              <td class="mono">${esc(row.resolution_label)} / ${esc(row.video_codec)} ${row.bit_depth}-bit / ${esc(row.audio_codec)} / Sub:${esc(row.subtitle_format)}</td>
+              <td><span class="status-chip ${cls}">${esc(row.verdict_label)}</span></td>
+              <td class="mono">${row.compat_score}</td>
+              <td class="mono">${esc(row.created_at)}</td>
+              <td><button type="button" class="btn-secondary delete-hist-btn" data-id="${row.id}">Hapus</button></td>
+            </tr>`;
+          })
+          .join("");
+        wrap.classList.remove("hidden");
+
+        document.querySelectorAll(".delete-hist-btn").forEach((b) => {
+          b.addEventListener("click", async () => {
+            const id = b.getAttribute("data-id");
+            await fetch(`/api/history/${id}`, { method: "DELETE" });
+            loadHistory();
+          });
+        });
+      } catch (err) {
+        loading.classList.add("hidden");
+        errBox.textContent = `Gagal memuat riwayat: ${err.message}`;
+        errBox.classList.remove("hidden");
+      }
+    };
+
+    filterSel.addEventListener("change", loadHistory);
+    searchInput.addEventListener("input", loadHistory);
+    loadHistory();
+  }
+})();

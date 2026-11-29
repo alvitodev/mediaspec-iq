@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}MediaSpec IQ | Audit Spesifikasi &amp; Kompatibilitas{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1>Audit Spesifikasi Video &amp; Kompatibilitas Perangkat</h1>
+  <p class="page-subtitle">Pindai dukungan codec perangkatmu, cek risiko subtitle burn-in serta kecukupan bandwidth, dan dapatkan perintah perbaikan paling ringan.</p>
+</section>
+
+<!-- Device & Network Telemetry Deck -->
+<section class="deck" aria-label="Telemetri Perangkat dan Jaringan">
+  <div class="flex-between">
+    <div>
+      <p class="field-label mono">TELEMETRI PERANGKAT &amp; JARINGAN</p>
+      <p id="device-summary" class="mono" style="margin:0; font-size:14px;">Memindai browser, GPU, layar, dan dukungan codec...</p>
+    </div>
+    <div class="flex-row">
+      <button type="button" id="run-speedtest-btn" class="btn-secondary">Uji Speedtest</button>
+      <button type="button" id="open-clip-test-btn" class="btn-secondary">Tes Klip Codec (3 dtk)</button>
+    </div>
+  </div>
+  <div id="codec-chip-row" class="chip-row" aria-live="polite"></div>
+</section>
+
+<!-- Media Input Deck -->
+<section class="deck" aria-label="Input Spesifikasi Media">
+  <div class="tab-group" role="tablist" aria-label="Mode input media">
+    <button type="button" class="tab-btn is-active" data-mode="mediainfo" role="tab" aria-selected="true">Paste MediaInfo / .nfo</button>
+    <button type="button" class="tab-btn" data-mode="filename" role="tab" aria-selected="false">Nama File / Batch</button>
+    <button type="button" class="tab-btn" data-mode="ffprobe" role="tab" aria-selected="false">JSON ffprobe</button>
+    <button type="button" class="tab-btn" data-mode="manual" role="tab" aria-selected="false">Input Manual</button>
+  </div>
+
+  <!-- Text / File Panel (mediainfo, filename, ffprobe) -->
+  <div id="text-input-panel">
+    <label for="media-text-input" id="media-input-label" class="field-label">
+      Tempel laporan teks MediaInfo atau unggah berkas .nfo dari komputermu:
+    </label>
+    <textarea id="media-text-input" class="textarea-input" placeholder="Tempel teks MediaInfo / .nfo, daftar nama berkas (1 baris = 1 berkas), atau JSON ffprobe..."></textarea>
+
+    <div class="flex-row" style="margin-top: 10px;">
+      <label for="nfo-file-input" class="btn-secondary" style="margin-bottom:0;">
+        Unggah .nfo / .txt
+      </label>
+      <input type="file" id="nfo-file-input" accept=".nfo,.txt,.json" class="hidden">
+      <button type="button" id="fill-sample-btn" class="btn-secondary">Isi Contoh MediaInfo</button>
+    </div>
+  </div>
+
+  <!-- Manual Spec Panel -->
+  <div id="manual-input-panel" class="hidden">
+    <div class="grid-3">
+      <div>
+        <label for="man-title" class="field-label">Judul Media</label>
+        <input type="text" id="man-title" class="text-input" value="Dokumenter Lapangan 1080p">
+      </div>
+      <div>
+        <label for="man-res" class="field-label">Resolusi</label>
+        <select id="man-res" class="select-input">
+          <option value="2160p">2160p (4K)</option>
+          <option value="1080p" selected>1080p (FHD)</option>
+          <option value="720p">720p (HD)</option>
+          <option value="480p">480p (SD)</option>
+        </select>
+      </div>
+      <div>
+        <label for="man-vcodec" class="field-label">Video Codec</label>
+        <select id="man-vcodec" class="select-input">
+          <option value="H.264">H.264 (AVC)</option>
+          <option value="HEVC" selected>HEVC (H.265)</option>
+          <option value="VP9">VP9</option>
+          <option value="AV1">AV1</option>
+        </select>
+      </div>
+      <div>
+        <label for="man-bdepth" class="field-label">Bit-Depth</label>
+        <select id="man-bdepth" class="select-input">
+          <option value="8">8-bit</option>
+          <option value="10" selected>10-bit</option>
+        </select>
+      </div>
+      <div>
+        <label for="man-acodec" class="field-label">Audio Codec</label>
+        <select id="man-acodec" class="select-input">
+          <option value="AAC">AAC</option>
+          <option value="AC3">AC3 (Dolby Digital)</option>
+          <option value="EAC3">EAC3 (Dolby Digital Plus)</option>
+          <option value="DTS" selected>DTS / DTS-HD</option>
+          <option value="FLAC">FLAC</option>
+          <option value="Opus">Opus</option>
+        </select>
+      </div>
+      <div>
+        <label for="man-sub" class="field-label">Subtitle</label>
+        <select id="man-sub" class="select-input">
+          <option value="None">Tidak ada</option>
+          <option value="SRT">SRT (Teks biasa)</option>
+          <option value="ASS">ASS / SSA (Styled)</option>
+          <option value="PGS" selected>PGS (Image Blu-ray)</option>
+        </select>
+      </div>
+      <div>
+        <label for="man-container" class="field-label">Kontainer</label>
+        <select id="man-container" class="select-input">
+          <option value="mp4">MP4</option>
+          <option value="mkv" selected>MKV</option>
+          <option value="webm">WebM</option>
+        </select>
+      </div>
+      <div>
+        <label for="man-dur" class="field-label">Durasi (menit)</label>
+        <input type="number" id="man-dur" class="text-input" value="90" min="1">
+      </div>
+      <div>
+        <label for="man-size" class="field-label">Ukuran Berkas (MB, opsional)</label>
+        <input type="number" id="man-size" class="text-input" value="2800" min="0">
+      </div>
+    </div>
+  </div>
+
+  <!-- Target & Submit Footer -->
+  <div class="grid-3" style="margin-top: 16px; align-items: end;">
+    <div>
+      <label for="target-profile-select" class="field-label">Perangkat / Platform Target</label>
+      <select id="target-profile-select" class="select-input">
+        <option value="browser_auto">Perangkat Ini (Auto-Scan Browser)</option>
+        {% for p in profiles %}
+        <option value="{{ p.profile_key }}">{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="bandwidth-input" class="field-label">Kecepatan Jaringan (Mbps, opsional)</label>
+      <input type="number" id="bandwidth-input" class="text-input" step="0.1" min="0" placeholder="Klik Uji Speedtest atau isi manual">
+    </div>
+    <div style="display:flex; justify-content:flex-end;">
+      <button type="button" id="analyze-btn" class="btn-primary">Analisis Sekarang</button>
+    </div>
+  </div>
+</section>
+
+<!-- Empty / Loading / Error States (R-27) -->
+<section id="analyzer-state-empty" class="state-box">
+  Belum ada analisis yang dijalankan. Tempel laporan MediaInfo/.nfo, nama berkas, atau pilih Input Manual lalu tekan <strong>Analisis Sekarang</strong>.
+</section>
+<section id="analyzer-state-loading" class="state-box hidden" aria-live="polite">
+  Memproses metadata media, memeriksa kompatibilitas 3 lapis, dan menjalankan estimasi Machine Learning...
+</section>
+<section id="analyzer-state-error" class="state-box state-error hidden" role="alert"></section>
+
+<!-- Result Output Area -->
+<section id="analyzer-results" class="hidden" aria-live="polite">
+  <div class="grid-2">
+    <article class="deck">
+      <div id="verdict-badge-wrap"></div>
+      <h2 style="margin:12px 0 8px; font-size:18px;">Diagnosa Kompatibilitas 3 Lapis</h2>
+      <div id="verdict-details" class="oled-box"></div>
+      <ul id="verdict-issues" style="margin:12px 0 0; padding-left:18px; color:var(--text-muted); font-size:14px;"></ul>
+    </article>
+
+    <article class="deck">
+      <div id="ml-badge-wrap"></div>
+      <h2 style="margin:12px 0 8px; font-size:18px;">Kecukupan Jaringan &amp; Estimasi ML</h2>
+      <div id="ml-details" class="oled-box"></div>
+      <p id="bandwidth-summary" style="margin:12px 0 0; font-size:14px; color:var(--text-muted);"></p>
+    </article>
+  </div>
+
+  <article class="deck">
+    <h2 style="margin:0 0 10px; font-size:18px;">Rekomendasi Perbaikan (Pilih Salah Satu Jalur)</h2>
+    <p class="field-label">Jalur A: Tanpa Konversi (Pengaturan Player / Subtitle)</p>
+    <ul id="player-tips-list" style="margin:0 0 14px; padding-left:18px; font-size:14px;"></ul>
+
+    <div class="flex-between" style="margin-bottom:6px;">
+      <p class="field-label" style="margin:0;">Jalur B: Perbaikan Berkas Tercepat (Perintah ffmpeg)</p>
+      <button type="button" id="copy-ffmpeg-btn" class="btn-secondary">Salin Perintah</button>
+    </div>
+    <p id="ffmpeg-reason" style="margin:0 0 8px; font-size:14px; color:var(--text-muted);"></p>
+    <pre id="ffmpeg-cmd-box" class="oled-box" style="margin:0;"></pre>
+  </article>
+
+  <article id="batch-table-deck" class="deck hidden">
+    <h2 style="margin:0 0 12px; font-size:18px;">Perbandingan Rilisan (Batch Ranking)</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Judul / Berkas</th>
+            <th>Resolusi</th>
+            <th>Video</th>
+            <th>Audio</th>
+            <th>Status</th>
+            <th>Skor</th>
+          </tr>
+        </thead>
+        <tbody id="batch-table-body"></tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<!-- 3-Second Sample Playback Test Modal -->
+<div id="clip-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="clip-modal-title">
+  <div class="modal-panel">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <h2 id="clip-modal-title" style="margin:0; font-size:18px;">Uji Putar Klip Codec (3 Detik)</h2>
+      <button type="button" id="close-clip-modal-btn" class="btn-secondary" aria-label="Tutup dialog uji klip">Tutup</button>
+    </div>
+    <div class="flex-row" style="margin-bottom:12px;">
+      <button type="button" class="btn-secondary clip-select-btn" data-src="{{ url_for('static', filename='samples/sample_h264.mp4') }}" data-label="H.264 (MP4)">Uji H.264</button>
+      <button type="button" class="btn-secondary clip-select-btn" data-src="{{ url_for('static', filename='samples/sample_hevc.mp4') }}" data-label="HEVC (MP4)">Uji HEVC</button>
+      <button type="button" class="btn-secondary clip-select-btn" data-src="{{ url_for('static', filename='samples/sample_vp9.webm') }}" data-label="VP9 (WebM)">Uji VP9</button>
+    </div>
+    <video id="sample-test-video" class="sample-video" width="640" height="360" controls muted playsinline></video>
+    <p id="clip-telemetry-out" class="oled-box" style="margin-top:12px;">Pilih salah satu tombol codec di atas untuk mengukur dropped frames secara langsung.</p>
+  </div>
+</div>
+{% endblock %}

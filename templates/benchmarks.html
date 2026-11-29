@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}MediaSpec IQ | ML &amp; Benchmarks Lab{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1>Laboratorium ML &amp; Eksplorasi Dataset</h1>
+  <p class="page-subtitle">Ringkasan dataset multi-sumber legal (Internet Archive API dan eksperimen benchmark ffmpeg/ffprobe) beserta hasil evaluasi model Regresi dan K-Means.</p>
+</section>
+
+<section class="grid-3" aria-label="Metrik Evaluasi Model">
+  <article class="deck">
+    <p class="kpi-label">Total Sampel Dataset</p>
+    <p class="kpi-value">{{ metrics.get('total_samples', 0) }}</p>
+  </article>
+  <article class="deck">
+    <p class="kpi-label">Skor R2 Regresi ({{ metrics.get('best_model_name', 'N/A') }})</p>
+    <p class="kpi-value">{{ metrics.get('r2_score', 'N/A') }}</p>
+  </article>
+  <article class="deck">
+    <p class="kpi-label">Silhouette Score K-Means (K=4)</p>
+    <p class="kpi-value">{{ metrics.get('best_silhouette_k4', 'N/A') }}</p>
+  </article>
+</section>
+
+<section id="benchmarks-loading" class="state-box" aria-live="polite">
+  Memuat data kluster PCA 2D dan distribusi codec dari backend...
+</section>
+<section id="benchmarks-error" class="state-box state-error hidden" role="alert"></section>
+
+<section id="benchmarks-charts" class="grid-2 hidden">
+  <article class="deck">
+    <h2 style="margin:0 0 10px; font-size:16px;">Bagaimana Pengelompokan Profil Encoding Video? (PCA 2D K-Means)</h2>
+    <div class="chart-box">
+      <canvas id="pca-cluster-chart"></canvas>
+    </div>
+  </article>
+  <article class="deck">
+    <h2 style="margin:0 0 10px; font-size:16px;">Apa Distribusi Video Codec pada Dataset Pelatihan?</h2>
+    <div class="chart-box">
+      <canvas id="codec-dist-chart"></canvas>
+    </div>
+  </article>
+</section>
+
+<section class="deck" aria-label="Kalkulator Estimasi Ukuran Lintas Codec">
+  <h2 style="margin:0 0 12px; font-size:18px;">Kalkulator Estimasi Ukuran &amp; Bitrate Lintas Codec (Regresi)</h2>
+  <div class="grid-4">
+    <div>
+      <label for="est-dur" class="field-label">Durasi (menit)</label>
+      <input type="number" id="est-dur" class="text-input" value="60" min="1">
+    </div>
+    <div>
+      <label for="est-res" class="field-label">Resolusi</label>
+      <select id="est-res" class="select-input">
+        <option value="2160p">2160p (4K)</option>
+        <option value="1080p" selected>1080p</option>
+        <option value="720p">720p</option>
+        <option value="480p">480p</option>
+      </select>
+    </div>
+    <div>
+      <label for="est-type" class="field-label">Tipe Konten</label>
+      <select id="est-type" class="select-input">
+        <option value="Live-Action">Live-Action</option>
+        <option value="Animation">Animation</option>
+      </select>
+    </div>
+    <div>
+      <label for="est-audio" class="field-label">Audio Codec</label>
+      <select id="est-audio" class="select-input">
+        <option value="AAC">AAC</option>
+        <option value="AC3">AC3</option>
+        <option value="Opus">Opus</option>
+        <option value="FLAC">FLAC</option>
+      </select>
+    </div>
+  </div>
+  <div style="margin-top:14px;">
+    <button type="button" id="run-estimator-btn" class="btn-primary">Hitung Estimasi Lintas Codec</button>
+  </div>
+  <div id="estimator-output" class="oled-box" style="margin-top:14px;">Tekan tombol di atas untuk melihat perbandingan ukuran prediksi H.264, HEVC, VP9, dan AV1.</div>
+</section>
+{% endblock %}
