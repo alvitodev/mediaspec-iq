@@ -59,6 +59,14 @@ def predict_bitrate_kbps(spec: dict[str, Any]) -> float | None:
     return round(pred_kbps, 2)
 
 
+CLUSTER_ID_LABELS = {
+    "Compact / Low-Bitrate": "Hemat Kuota / Ukuran Ringkas",
+    "Legacy / Standard Compatible": "Standar / Cocok di Banyak Perangkat",
+    "Balanced Modern Streaming": "Seimbang untuk Streaming Modern",
+    "High-Bitrate Archival": "Kualitas Tinggi / Arsip (Bitrate Besar)",
+}
+
+
 def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
     _, cluster_bundle = _load_models()
     pred_kbps = predict_bitrate_kbps(spec)
@@ -68,7 +76,8 @@ def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
 
     expected_mb = None
     expected_range_mb = None
-    efficiency_label = "Estimasi Bitrate Saja"
+    efficiency_code = "estimate"
+    efficiency_label = "Perkiraan Bitrate Saja"
 
     if pred_kbps and dur_sec and dur_sec > 0:
         expected_mb = round((pred_kbps * float(dur_sec)) / 8192.0, 2)
@@ -77,11 +86,14 @@ def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
         expected_range_mb = [low_mb, high_mb]
         if actual_mb and actual_mb > 0:
             if float(actual_mb) > high_mb:
-                efficiency_label = "Boros / High-Bitrate (Di Atas Rentang)"
+                efficiency_code = "high"
+                efficiency_label = "Ukuran Besar / Kualitas Tinggi (Di Atas Rata-Rata)"
             elif float(actual_mb) < low_mb:
-                efficiency_label = "Sangat Terkompresi (Di Bawah Rentang)"
+                efficiency_code = "low"
+                efficiency_label = "Ukuran Sangat Kecil (Kompresi Ketat)"
             else:
-                efficiency_label = "Efisiensi Wajar"
+                efficiency_code = "normal"
+                efficiency_label = "Ukuran Wajar"
 
     cluster_label = None
     pca_point = None
@@ -96,13 +108,15 @@ def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
         scaled = cluster_bundle["scaler"].transform(feats)
         cid = int(cluster_bundle["kmeans"].predict(scaled)[0])
         pca_xy = cluster_bundle["pca"].transform(scaled)[0]
-        cluster_label = cluster_bundle["cluster_labels"].get(cid, f"Cluster {cid}")
+        raw_label = cluster_bundle["cluster_labels"].get(cid, f"Cluster {cid}")
+        cluster_label = CLUSTER_ID_LABELS.get(raw_label, raw_label)
         pca_point = [round(float(pca_xy[0]), 3), round(float(pca_xy[1]), 3)]
 
     return {
         "predicted_bitrate_kbps": pred_kbps,
         "expected_size_mb": expected_mb,
         "expected_range_mb": expected_range_mb,
+        "efficiency_code": efficiency_code,
         "efficiency_label": efficiency_label,
         "cluster_label": cluster_label,
         "pca_point": pca_point,

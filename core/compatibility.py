@@ -76,54 +76,61 @@ def evaluate_media(
     video_mbps = round(float(effective_kbps) / 1000.0, 2) if effective_kbps else None
     required_mbps = round(video_mbps * 1.35, 2) if video_mbps else None
 
+    bandwidth_tested = bool(bandwidth_mbps and bandwidth_mbps > 0 and required_mbps)
     bandwidth_ok = True
-    bandwidth_note = "Bandwidth tidak diuji (opsional untuk pemutaran file lokal)."
-    if bandwidth_mbps and bandwidth_mbps > 0 and required_mbps:
+    bandwidth_note = "Kecepatan internet belum diuji (tidak masalah jika video diputar langsung dari harddisk atau flashdisk)."
+    if bandwidth_tested:
         if bandwidth_mbps >= required_mbps:
             bandwidth_note = (
-                f"Koneksi nyata {bandwidth_mbps:.1f} Mbps mencukupi untuk bitrate {video_mbps:.1f} Mbps "
-                f"(margin aman {required_mbps:.1f} Mbps)."
+                f"Kecepatan internet kamu ({bandwidth_mbps:.1f} Mbps) cukup untuk video ini ({video_mbps:.1f} Mbps; "
+                f"batas aman {required_mbps:.1f} Mbps)."
             )
         else:
             bandwidth_ok = False
             bandwidth_note = (
-                f"Risiko buffering saat streaming: bitrate {video_mbps:.1f} Mbps membutuhkan minimal "
-                f"{required_mbps:.1f} Mbps, sedangkan koneksi kamu {bandwidth_mbps:.1f} Mbps."
+                f"Berisiko macet saat streaming: video ini butuh minimal {required_mbps:.1f} Mbps, "
+                f"sedangkan internetmu {bandwidth_mbps:.1f} Mbps."
             )
 
     score = 100
     issues: list[str] = []
     if vcodec not in profile["video_codecs"]:
         score -= 45
-        issues.append(f"Video codec {vcodec} tidak didukung oleh {profile['name']}.")
+        issues.append(f"Format video {vcodec} tidak didukung oleh {profile['name']}.")
     if bit_depth > int(profile["max_bit_depth"]):
         score -= 30
-        issues.append(f"Kedalaman warna {bit_depth}-bit melebihi batas {profile['max_bit_depth']}-bit perangkat.")
+        issues.append(
+            f"Warna video {bit_depth}-bit terlalu tinggi (perangkat ini hanya mendukung sampai {profile['max_bit_depth']}-bit)."
+        )
     if dv7_risk:
         score -= 10
         issues.append(
-            "Dolby Vision Profile 7 (UHD Blu-ray Dual-Layer) sering gagal/desync di aplikasi TV atau jatuh ke HDR10 biasa pada Apple TV/Jellyfin."
+            "Dolby Vision Profile 7 (dari Blu-ray 4K) sering gagal sinkron di aplikasi TV atau otomatis turun ke HDR10 biasa di Apple TV dan Jellyfin."
         )
     if hdr and not hdr_ok:
         if dv_profile == 5 and not dv_fallback:
             score -= 25
-            issues.append("Dolby Vision Profile 5 tanpa fallback HDR10 akan tampil ungu/hijau pada layar SDR/non-DV.")
+            issues.append("Dolby Vision Profile 5 tanpa cadangan HDR10 akan membuat warna tampak ungu atau hijau di layar biasa.")
         else:
             score -= 10
-            issues.append(f"Konten {hdr_format} pada target SDR berisiko tampil kusam tanpa HDR tone-mapping.")
+            issues.append(
+                f"Video {hdr_format} di layar biasa (SDR) berisiko tampak pucat jika aplikasi pemutar tidak punya fitur penyesuaian warna (tone-mapping)."
+            )
     if not audio_ok:
         score -= 20
-        issues.append(f"Audio {spec.get('audio_profile', acodec)} tidak didukung secara native.")
+        issues.append(
+            f"Suara format {spec.get('audio_profile', acodec)} tidak didukung langsung (bisa tidak keluar suara atau memaksa server mengolah ulang)."
+        )
     if not container_ok:
         score -= 10
-        issues.append(f"Kontainer .{container} tidak didukung langsung (perlu remux ke .mp4).")
+        issues.append(f"Format file .{container} tidak dibaca langsung oleh perangkat ini (cukup ganti bungkus ke .mp4 dalam hitungan detik).")
     if not subtitle_ok:
         score -= 15
-        issues.append(f"Subtitle {sub_fmt} berisiko memicu burn-in video transcoding pada server/TV.")
+        issues.append(f"Subtitle format {sub_fmt} sering membuat TV atau server kerja keras karena teks harus ditempel ulang ke gambar.")
     if cascade_risk:
         score -= 10
         issues.append(
-            f"Cascade Risk (Audio + Subtitle): Audio {acodec} yang di-transcode bersamaan dengan subtitle aktif ({sub_fmt}) sering memaksa Plex/Jellyfin melakukan video burn-in dan merusak HDR/DV."
+            f"Efek berantai suara + subtitle: karena suara {acodec} harus diubah saat subtitle {sub_fmt} aktif, server (Plex/Jellyfin) sering ikut mengolah ulang seluruh video dan merusak warna HDR."
         )
     if not bandwidth_ok:
         score -= 25
@@ -135,17 +142,36 @@ def evaluate_media(
     out_ext = "mp4" if "mp4" in profile["containers"] else profile["containers"][0]
     hevc_tag = " -tag:v hvc1" if (vcodec == "HEVC" and out_ext == "mp4") else ""
 
+    category = profile.get("category", "")
+    if category == "TV":
+        playback_tip = (
+            "Putar lewat perangkat tambahan seperti NVIDIA Shield, Apple TV, atau Android TV box "
+            "(atau pasang Kodi/Nova Player jika TV mendukung) agar tidak perlu mengubah file."
+        )
+    elif category == "Media Server":
+        playback_tip = (
+            "Gunakan aplikasi khusus (Plex Desktop, Jellyfin Media Player, Infuse, atau Kodi) "
+            "daripada lewat browser agar video diputar langsung tanpa membebani server."
+        )
+    elif category == "Platform":
+        playback_tip = (
+            "YouTube tetap menerima file ini dan akan mengolahnya ulang otomatis, "
+            "tapi mengubahnya ke H.264/MP4 lebih dulu membuat proses unggah lebih cepat."
+        )
+    else:
+        playback_tip = "Putar langsung file lokalnya memakai aplikasi VLC, mpv, atau PotPlayer di laptop/PC supaya langsung jalan tanpa ubah file."
+
     player_tips: list[str] = []
     ffmpeg_dual_audio_cmd = ""
 
     if not video_ok or not bandwidth_ok:
         verdict_code = "FULL_TRANSCODE"
-        verdict_label = "Full Transcode / Buffering Risk"
-        player_tips.append(
-            "Putar secara lokal dengan mpv, VLC, atau PotPlayer yang mendukung dekoder lintas codec tanpa beban server."
-        )
+        verdict_label = "Tidak Cocok / Berisiko Macet"
+        player_tips.append(playback_tip)
         if hdr and not hdr_ok:
-            player_tips.append("Aktifkan HDR-to-SDR tone-mapping (misalnya mpv --tone-mapping=bt.2446a) agar warna tidak pucat.")
+            player_tips.append(
+                f"Aktifkan fitur penyesuaian warna HDR ke SDR (tone-mapping) di aplikasi pemutar agar gambar {hdr_format} tidak tampak pucat."
+            )
         if not bandwidth_ok and video_mbps:
             target_kbps = max(800, int((bandwidth_mbps / 1.35) * 850))
             ffmpeg_cmd = (
@@ -153,52 +179,80 @@ def evaluate_media(
                 f'-maxrate {target_kbps}k -bufsize {target_kbps * 2}k -c:a aac -b:a 192k '
                 f'-movflags +faststart "{safe_base}_compat.{out_ext}"'
             )
-            ffmpeg_reason = "Video perlu di-encode ulang ke H.264 8-bit dengan batas bitrate sesuai kecepatan jaringan agar tidak buffering."
+            ffmpeg_reason = "Video perlu diubah ke format H.264 dengan ukuran data lebih kecil agar lancar di kecepatan internetmu."
         else:
             ffmpeg_cmd = (
                 f'ffmpeg -i "{in_name}" -c:v libx264 -pix_fmt yuv420p -crf 20 -preset medium '
                 f'-c:a aac -b:a 256k -movflags +faststart "{safe_base}_compat.{out_ext}"'
             )
-            ffmpeg_reason = "Video perlu dikonversi ke H.264 8-bit dan audio AAC agar kompatibel luas pada perangkat target."
+            ffmpeg_reason = "Video perlu diubah ke format H.264 dan suara AAC agar bisa diputar di hampir semua TV, HP, dan laptop."
+        if not video_ok:
+            plain_summary = (
+                f"{profile['name']} belum bisa memutar format video ini secara langsung. "
+                "Cara termudah: tonton di perangkat lain yang mendukung (lihat tabel di bawah) atau ubah formatnya pakai perintah di bawah."
+            )
+        else:
+            plain_summary = (
+                f"Format videonya cocok di {profile['name']}, tapi internetmu ({bandwidth_mbps:.1f} Mbps) "
+                f"belum cukup untuk streaming lancar (butuh minimal {required_mbps:.1f} Mbps)."
+            )
     elif not audio_ok or not container_ok or not subtitle_ok or (hdr and not hdr_ok) or dv7_risk:
         verdict_code = "LIGHT_FIX"
-        verdict_label = "Audio / Remux / Subtitle Fix"
+        verdict_label = "Perlu Penyesuaian Ringan"
         if not subtitle_ok or cascade_risk:
-            player_tips.append(
-                f"Subtitle {sub_fmt} / kombinasi audio transcode memicu burn-in di TV/Plex. Gunakan subtitle eksternal .SRT atau putar lokal memakai mpv/VLC."
-            )
+            player_tips.append(f"Ganti subtitle {sub_fmt} ke subtitle teks biasa (.SRT) agar video tidak ikut diolah ulang.")
         if not audio_ok or not container_ok:
-            player_tips.append(
-                "Untuk pemutaran lokal tanpa konversi, gunakan mpv atau VLC dengan Hardware Decoding aktif (D3D11VA/DXVA2), atau pakai NVIDIA Shield Pro / CoreELEC."
-            )
+            player_tips.append(playback_tip)
         if dv7_risk:
-            player_tips.append("Untuk UHD Blu-ray Dolby Vision Profile 7, konversi RPU ke Profile 8.1 atau putar di Shield/CoreELEC agar layer DV tidak gugur.")
+            player_tips.append(
+                "Untuk film Blu-ray 4K Dolby Vision Profile 7, putar lewat NVIDIA Shield atau CoreELEC, "
+                "atau ubah profilnya ke 8.1 agar warna Dolby Vision tetap keluar."
+            )
         elif hdr and not hdr_ok:
-            player_tips.append(f"Layar target bersifat SDR; pastikan player mendukung HDR tone-mapping untuk {hdr_format}.")
+            player_tips.append(
+                f"Aktifkan fitur penyesuaian warna HDR ke SDR (tone-mapping) di aplikasi pemutar agar gambar {hdr_format} tidak tampak pucat."
+            )
 
         v_flag = f"-c:v copy{hevc_tag}"
         a_flag = "-c:a copy" if audio_ok else "-c:a aac -b:a 256k"
         s_flag = " -sn" if not subtitle_ok else ""
         ffmpeg_cmd = f'ffmpeg -i "{in_name}" {v_flag} {a_flag}{s_flag} -movflags +faststart "{safe_base}_fixed.{out_ext}"'
-        ffmpeg_reason = "Video asli TIDAK di-encode ulang (-c:v copy), sehingga kualitas gambar tetap 100% utuh dan proses selesai dalam hitungan detik."
+        ffmpeg_reason = "Gambar video asli TIDAK diubah ulang (-c:v copy), jadi kualitas gambar tetap 100% asli dan prosesnya selesai dalam hitungan detik."
         if dv_profile:
-            ffmpeg_reason += " Catatan: jika remux MKV ke MP4 pada Dolby Vision, pastikan versi FFmpeg mendukung pelestarian RPU atau pertahankan wadah MKV untuk TV."
+            ffmpeg_reason += " Catatan: saat memindahkan video Dolby Vision dari MKV ke MP4, pastikan memakai FFmpeg versi baru atau tetap gunakan format MKV untuk TV."
 
         if not audio_ok:
             ffmpeg_dual_audio_cmd = (
                 f'ffmpeg -i "{in_name}" -map 0:v -map 0:a:0 -map 0:a:0 -map 0:s? '
                 f'-c:v copy -c:a:0 copy -c:a:1 aac -ac:1 2 -b:a:1 256k -c:s copy "{safe_base}_dual_audio.mkv"'
             )
+
+        parts: list[str] = []
+        if not audio_ok:
+            parts.append("suara")
+        if not container_ok:
+            parts.append("format file")
+        if not subtitle_ok:
+            parts.append("subtitle")
+        if (hdr and not hdr_ok) or dv7_risk:
+            parts.append("warna HDR")
+        parts_text = " dan ".join(parts) if parts else "bagian pendukung"
+        plain_summary = (
+            f"Gambarnya cocok di {profile['name']}, hanya bagian {parts_text} yang perlu disesuaikan ringan "
+            "(proses cuma beberapa detik, kualitas gambar tetap utuh)."
+        )
     else:
         verdict_code = "DIRECT_PLAY"
-        verdict_label = "Direct Play Ready"
-        player_tips.append("File sudah memenuhi seluruh syarat codec, kontainer, HDR, dan subtitle untuk diputar langsung tanpa konversi.")
-        ffmpeg_cmd = f"# Tidak diperlukan konversi. File siap Direct Play pada {profile['name']}."
-        ffmpeg_reason = "Seluruh stream video, audio, dan kontainer kompatibel langsung."
+        verdict_label = "Langsung Lancar Diputar"
+        player_tips.append("File ini sudah cocok sepenuhnya. Tinggal putar langsung tanpa perlu ubah pengaturan apa pun.")
+        ffmpeg_cmd = f"# Tidak perlu konversi. File langsung lancar diputar di {profile['name']}."
+        ffmpeg_reason = "Tidak perlu diubah. Gambar, suara, dan format file sudah langsung cocok."
+        plain_summary = f"Aman. Video ini bisa langsung diputar lancar di {profile['name']} tanpa perlu diubah apa-apa."
 
     return {
         "verdict_code": verdict_code,
         "verdict_label": verdict_label,
+        "plain_summary": plain_summary,
         "compat_score": score,
         "checks": {
             "video_ok": video_ok,
@@ -207,6 +261,7 @@ def evaluate_media(
             "subtitle_ok": subtitle_ok,
             "hdr_ok": hdr_ok,
             "bandwidth_ok": bandwidth_ok,
+            "bandwidth_tested": bandwidth_tested,
             "cascade_risk": cascade_risk,
         },
         "video_mbps": video_mbps,
@@ -243,7 +298,7 @@ def evaluate_household_matrix(
                 "verdict_code": ev["verdict_code"],
                 "verdict_label": ev["verdict_label"],
                 "compat_score": ev["compat_score"],
-                "main_issue": ev["issues"][0] if ev["issues"] else "Siap diputar langsung tanpa konversi.",
+                "main_issue": ev["issues"][0] if ev["issues"] else "Langsung lancar diputar tanpa perlu diubah.",
             }
         )
     return matrix

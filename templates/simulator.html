@@ -4,8 +4,8 @@
 
 {% block content %}
 <section class="page-header">
-  <h1>Simulator Penghematan Storage &amp; Bandwidth</h1>
-  <p class="page-subtitle">Proyeksikan kapasitas ruang penyimpanan dan kebutuhan bitrate streaming sebelum memigrasi koleksi video antar codec.</p>
+  <h1>Simulator Penghematan Penyimpanan &amp; Kuota</h1>
+  <p class="page-subtitle">Hitung berapa banyak ruang penyimpanan dan kuota streaming yang bisa dihemat sebelum mengubah format koleksi videomu.</p>
 </section>
 
 <section class="deck">
@@ -37,7 +37,7 @@
 
   <div class="grid-2" style="margin-top:14px;">
     <div>
-      <label for="sim-src-codec" class="field-label">Codec Asal</label>
+      <label for="sim-src-codec" class="field-label">Format Asal</label>
       <select id="sim-src-codec" class="select-input">
         <option value="H.264" selected>H.264 (AVC)</option>
         <option value="HEVC">HEVC (H.265)</option>
@@ -45,7 +45,7 @@
       </select>
     </div>
     <div>
-      <label for="sim-dst-codec" class="field-label">Target Codec Baru</label>
+      <label for="sim-dst-codec" class="field-label">Format Tujuan</label>
       <select id="sim-dst-codec" class="select-input">
         <option value="HEVC" selected>HEVC (H.265 10-bit)</option>
         <option value="AV1">AV1 (10-bit)</option>
@@ -57,13 +57,13 @@
 
   <div style="margin-top:16px;">
     <button type="button" id="run-sim-btn" class="btn-primary">
-      {{ svg_icon('drive', 17) }}<span>Hitung Proyeksi Migrasi</span>
+      {{ svg_icon('drive', 17) }}<span>Hitung Perkiraan</span>
     </button>
   </div>
 </section>
 
 <section id="sim-empty" class="state-box">
-  Atur parameter koleksi di atas lalu tekan <strong>Hitung Proyeksi Migrasi</strong> untuk melihat perbandingan storage dan bitrate.
+  Atur parameter koleksi di atas lalu tekan <strong>Hitung Perkiraan</strong> untuk melihat perbandingan ukuran penyimpanan dan kecepatan data.
 </section>
 <section id="sim-error" class="state-box state-error hidden" role="alert"></section>
 
@@ -78,13 +78,13 @@
       <p id="sim-dst-gb" class="kpi-value">0 GB</p>
     </article>
     <article class="deck">
-      <p class="kpi-label">Estimasi Penghematan</p>
+      <p class="kpi-label">Perkiraan Penghematan</p>
       <p id="sim-save-gb" class="kpi-value">0 GB</p>
     </article>
   </div>
 
   <article class="deck">
-    <h2 style="margin:0 0 10px; font-size:16px;">Perbandingan Total Storage (GB) Sebelum dan Sesudah Migrasi Codec</h2>
+    <h2 style="margin:0 0 10px; font-size:16px;">Perbandingan Total Ukuran Penyimpanan (GB)</h2>
     <div class="chart-box">
       <canvas id="sim-bar-chart"></canvas>
     </div>

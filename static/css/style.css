@@ -452,6 +452,12 @@ input:disabled {
   border-color: var(--fail-text);
 }
 
+.status-neutral {
+  background-color: var(--bg-well);
+  color: var(--text-muted);
+  border-color: var(--border-bevel);
+}
+
 /* Verdict Banner & Score Meter */
 .verdict-banner {
   display: flex;

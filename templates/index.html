@@ -4,39 +4,39 @@
 
 {% block content %}
 <section class="page-header">
-  <h1>Audit Spesifikasi Video &amp; Kompatibilitas Perangkat</h1>
-  <p class="page-subtitle">Cek apakah file videomu bakal berjalan mulus, memicu transcoding, atau butuh perintah perbaikan ringan sebelum diputar.</p>
+  <h1>Cek Kecocokan Video &amp; Perangkat</h1>
+  <p class="page-subtitle">Cari tahu apakah file videomu langsung lancar diputar di TV, HP, atau laptop, atau butuh perbaikan ringan dulu.</p>
 </section>
 
 <!-- STEP 1: INPUT MEDIA -->
 <section class="deck" aria-label="Langkah 1: Sumber Media">
   <div class="step-header">
     <span class="step-num">1</span>
-    <h2 class="step-title">Masukkan Sumber Media</h2>
+    <h2 class="step-title">Pilih Sumber Video</h2>
   </div>
 
   <div class="tab-group" role="tablist" aria-label="Mode input media">
     <button type="button" class="tab-btn is-active" data-mode="local_file" role="tab" aria-selected="true">
-      {{ svg_icon('folder', 16) }}<span>File / Folder Lokal</span>
+      {{ svg_icon('folder', 16) }}<span>File / Folder di PC</span>
     </button>
     <button type="button" class="tab-btn" data-mode="mediainfo" role="tab" aria-selected="false">
-      {{ svg_icon('file', 16) }}<span>MediaInfo / .nfo</span>
+      {{ svg_icon('file', 16) }}<span>Teks MediaInfo / .nfo</span>
     </button>
     <button type="button" class="tab-btn" data-mode="filename" role="tab" aria-selected="false">
-      {{ svg_icon('list', 16) }}<span>Nama File / Batch</span>
+      {{ svg_icon('list', 16) }}<span>Nama File (Banyak)</span>
     </button>
     <button type="button" class="tab-btn" data-mode="ffprobe" role="tab" aria-selected="false">
-      {{ svg_icon('terminal', 16) }}<span>JSON ffprobe</span>
+      {{ svg_icon('terminal', 16) }}<span>Data ffprobe (JSON)</span>
     </button>
     <button type="button" class="tab-btn" data-mode="manual" role="tab" aria-selected="false">
-      {{ svg_icon('sliders', 16) }}<span>Input Manual</span>
+      {{ svg_icon('sliders', 16) }}<span>Isi Sendiri</span>
     </button>
   </div>
 
   <!-- Single-line Path Input (default: local_file) -->
   <div id="local-path-panel">
     <label for="local-path-input" class="field-label">
-      Path berkas video atau folder di komputermu (dibaca langsung oleh ffprobe tanpa upload):
+      Lokasi file video atau folder di komputermu (dibaca langsung tanpa upload):
     </label>
     <div class="flex-row">
       <input type="text" id="local-path-input" class="text-input mono" style="flex:1 1 320px;" placeholder="Contoh: D:\Videos\film.mkv atau folder season">
@@ -47,9 +47,9 @@
   <!-- Multi-line Text Input (mediainfo, filename, ffprobe) -->
   <div id="text-input-panel" class="hidden">
     <label for="media-text-input" id="media-input-label" class="field-label">
-      Tempel laporan teks MediaInfo atau unggah berkas .nfo:
+      Tempel teks info MediaInfo atau unggah file .nfo:
     </label>
-    <textarea id="media-text-input" class="textarea-input" placeholder="Tempel teks MediaInfo / .nfo, daftar nama berkas, atau JSON ffprobe..."></textarea>
+    <textarea id="media-text-input" class="textarea-input" placeholder="Tempel teks MediaInfo / .nfo, daftar nama file, atau data ffprobe JSON..."></textarea>
     <div class="flex-row" style="margin-top: 10px;">
       <label for="nfo-file-input" class="btn-secondary" style="margin-bottom:0;">
         {{ svg_icon('upload', 16) }}<span>Unggah .nfo / .txt</span>
@@ -63,8 +63,8 @@
   <div id="manual-input-panel" class="hidden">
     <div class="grid-3">
       <div>
-        <label for="man-title" class="field-label">Judul Media</label>
-        <input type="text" id="man-title" class="text-input" value="Dokumenter Lapangan 1080p">
+        <label for="man-title" class="field-label">Nama Video</label>
+        <input type="text" id="man-title" class="text-input" value="Video Contoh">
       </div>
       <div>
         <label for="man-res" class="field-label">Resolusi</label>
@@ -76,7 +76,7 @@
         </select>
       </div>
       <div>
-        <label for="man-vcodec" class="field-label">Video Codec</label>
+        <label for="man-vcodec" class="field-label">Format Video (Codec)</label>
         <select id="man-vcodec" class="select-input">
           <option value="H.264">H.264 (AVC)</option>
           <option value="HEVC" selected>HEVC (H.265)</option>
@@ -85,14 +85,14 @@
         </select>
       </div>
       <div>
-        <label for="man-bdepth" class="field-label">Bit-Depth</label>
+        <label for="man-bdepth" class="field-label">Kedalaman Warna</label>
         <select id="man-bdepth" class="select-input">
           <option value="8">8-bit</option>
           <option value="10" selected>10-bit</option>
         </select>
       </div>
       <div>
-        <label for="man-acodec" class="field-label">Audio Codec</label>
+        <label for="man-acodec" class="field-label">Format Suara</label>
         <select id="man-acodec" class="select-input">
           <option value="AAC">AAC</option>
           <option value="AC3">AC3 (Dolby Digital)</option>
@@ -112,7 +112,7 @@
         </select>
       </div>
       <div>
-        <label for="man-container" class="field-label">Kontainer</label>
+        <label for="man-container" class="field-label">Format File</label>
         <select id="man-container" class="select-input">
           <option value="mp4">MP4</option>
           <option value="mkv" selected>MKV</option>
@@ -124,7 +124,7 @@
         <input type="number" id="man-dur" class="text-input" value="90" min="1">
       </div>
       <div>
-        <label for="man-size" class="field-label">Ukuran Berkas (MB, opsional)</label>
+        <label for="man-size" class="field-label">Ukuran File (MB, opsional)</label>
         <input type="number" id="man-size" class="text-input" value="2800" min="0">
       </div>
     </div>
@@ -135,7 +135,7 @@
 <section class="deck" aria-label="Langkah 2: Target Perangkat dan Jaringan">
   <div class="step-header">
     <span class="step-num">2</span>
-    <h2 class="step-title">Pilih Perangkat Tujuan</h2>
+    <h2 class="step-title">Pilih Mau Diputar di Mana</h2>
   </div>
 
   <input type="hidden" id="target-profile-value" value="browser_auto">
@@ -144,8 +144,8 @@
     <button type="button" class="device-card" data-profile="browser_auto" aria-pressed="true">
       <span class="device-card-icon">{{ svg_icon('laptop', 18) }}</span>
       <span>
-        <span class="device-card-title">Perangkat Ini (Auto-Scan)</span>
-        <span class="device-card-sub">Sesuai kemampuan browser aktif</span>
+        <span class="device-card-title">Perangkat Ini (Otomatis)</span>
+        <span class="device-card-sub">Deteksi kemampuan browser yang sedang dibuka</span>
       </span>
     </button>
 
@@ -166,7 +166,7 @@
     <summary class="disclosure-summary">
       <span class="flex-row">
         {{ svg_icon('wifi', 17) }}
-        <span>Cek Koneksi Internet (Speedtest Nyata) &amp; Diagnostik Browser</span>
+        <span>Cek Kecepatan Internet &amp; Kemampuan Browser (Opsional)</span>
       </span>
       <span id="telemetry-compact-badge" class="mono" style="font-size:12px; color:var(--text-muted);">Jaringan: Belum diuji</span>
     </summary>
@@ -193,19 +193,19 @@
   </details>
 
   <div class="flex-between" style="margin-top:18px;">
-    <p class="page-subtitle" style="font-size:13px;">Sistem akan mengevaluasi Codec/HDR, Subtitle Burn-in, Bandwidth, dan Profil ML sekaligus.</p>
+    <p class="page-subtitle" style="font-size:13px;">Sistem akan mengecek gambar, suara, subtitle, kecepatan internet, dan perkiraan ukuran sekaligus.</p>
     <button type="button" id="analyze-btn" class="btn-primary">
-      {{ svg_icon('scan', 18) }}<span>Analisis Kompatibilitas</span>
+      {{ svg_icon('scan', 18) }}<span>Cek Kecocokan</span>
     </button>
   </div>
 </section>
 
 <!-- Empty / Loading / Error States (R-27) -->
 <section id="analyzer-state-empty" class="state-box">
-  Siap menganalisis. Masukkan path berkas/folder lokal, teks MediaInfo, atau nama berkas di Langkah 1, lalu tekan <strong>Analisis Kompatibilitas</strong>.
+  Siap mengecek. Pilih sumber video di Langkah 1 dan perangkat tujuan di Langkah 2, lalu tekan <strong>Cek Kecocokan</strong>.
 </section>
 <section id="analyzer-state-loading" class="state-box hidden" aria-live="polite">
-  Memindai stream media, mengevaluasi kecocokan 3 lapis, dan menghitung estimasi Machine Learning...
+  Sedang membaca info video, mengecek kecocokan perangkat, dan menghitung perkiraan ukuran...
 </section>
 <section id="analyzer-state-error" class="state-box state-error hidden" role="alert"></section>
 
@@ -214,7 +214,7 @@
   <article class="deck">
     <div class="step-header">
       <span class="step-num">3</span>
-      <h2 class="step-title">Hasil Diagnosa &amp; Solusi</h2>
+      <h2 class="step-title">Hasil Pengecekan &amp; Solusi</h2>
     </div>
 
     <div class="verdict-banner">
@@ -231,25 +231,27 @@
       </div>
     </div>
 
+    <p id="verdict-plain-summary" style="margin:12px 0 0; font-size:14px; font-weight:500; color:var(--text-primary);"></p>
+
     <!-- 4 Spec Metric Tiles -->
     <div class="grid-4" style="margin-top:16px;">
       <div class="spec-tile">
-        <div class="spec-tile-head">{{ svg_icon('film', 15) }}<span>Video &amp; HDR</span></div>
+        <div class="spec-tile-head">{{ svg_icon('film', 15) }}<span>Gambar &amp; Warna</span></div>
         <p id="tile-video-val" class="spec-tile-val">-</p>
         <div id="tile-video-chip"></div>
       </div>
       <div class="spec-tile">
-        <div class="spec-tile-head">{{ svg_icon('volume', 15) }}<span>Audio &amp; Channel</span></div>
+        <div class="spec-tile-head">{{ svg_icon('volume', 15) }}<span>Suara</span></div>
         <p id="tile-audio-val" class="spec-tile-val">-</p>
         <div id="tile-audio-chip"></div>
       </div>
       <div class="spec-tile">
-        <div class="spec-tile-head">{{ svg_icon('captions', 15) }}<span>Subtitle &amp; Wadah</span></div>
+        <div class="spec-tile-head">{{ svg_icon('captions', 15) }}<span>Subtitle &amp; Format File</span></div>
         <p id="tile-sub-val" class="spec-tile-val">-</p>
         <div id="tile-sub-chip"></div>
       </div>
       <div class="spec-tile">
-        <div class="spec-tile-head">{{ svg_icon('wifi', 15) }}<span>Bitrate vs Jaringan</span></div>
+        <div class="spec-tile-head">{{ svg_icon('wifi', 15) }}<span>Kebutuhan Internet</span></div>
         <p id="tile-net-val" class="spec-tile-val">-</p>
         <div id="tile-net-chip"></div>
       </div>
@@ -260,15 +262,15 @@
 
   <!-- Dual-Track Action Panel -->
   <article class="deck">
-    <h2 style="margin:0 0 12px; font-size:17px;">Rekomendasi Perbaikan</h2>
+    <h2 style="margin:0 0 12px; font-size:17px;">Cara Mengatasi</h2>
     <div class="grid-2">
       <div class="well">
-        <p class="field-label" style="margin-bottom:6px;">Jalur A: Tanpa Konversi (Pengaturan Player)</p>
+        <p class="field-label" style="margin-bottom:6px;">Cara 1: Tanpa Ubah File (Pakai Aplikasi / Alat Lain)</p>
         <ul id="player-tips-list" style="margin:0; padding-left:18px; font-size:14px;"></ul>
       </div>
       <div>
         <div class="flex-between" style="margin-bottom:6px;">
-          <p class="field-label" style="margin:0;">Jalur B: Perintah ffmpeg Tercepat</p>
+          <p class="field-label" style="margin:0;">Cara 2: Ubah File Cepat (Perintah ffmpeg)</p>
           <button type="button" id="copy-ffmpeg-btn" class="btn-secondary">
             {{ svg_icon('copy', 15) }}<span>Salin Perintah</span>
           </button>
@@ -278,7 +280,7 @@
 
         <div id="dual-audio-wrap" class="hidden" style="margin-top:12px;">
           <div class="flex-between" style="margin-bottom:6px;">
-            <p class="field-label" style="margin:0;">Mode Audiophile (Pertahankan Audio Asli + Tambah Track AAC)</p>
+            <p class="field-label" style="margin:0;">Opsi Pertahankan Suara Asli + Tambah Suara Kompatibel (AAC)</p>
             <button type="button" id="copy-dual-audio-btn" class="btn-secondary">
               {{ svg_icon('copy', 15) }}<span>Salin Dual-Audio</span>
             </button>
@@ -293,7 +295,7 @@
       <summary class="disclosure-summary">
         <span class="flex-row">
           {{ svg_icon('chart', 16) }}
-          <span>Analisis Machine Learning (Kluster Profil &amp; Estimasi Ukuran Wajar)</span>
+          <span>Perkiraan Ukuran Wajar (Machine Learning)</span>
         </span>
         <span id="ml-badge-wrap"></span>
       </summary>
@@ -307,8 +309,8 @@
   <!-- Household Multi-Device Matrix -->
   <article id="household-matrix-deck" class="deck hidden">
     <div class="flex-between" style="margin-bottom:10px;">
-      <h2 style="margin:0; font-size:17px;">Matriks Kecocokan Seluruh Perangkat Rumah</h2>
-      <span class="page-subtitle" style="font-size:12px;">Ringkasan 1 pandangan untuk berkas utama di semua perangkat.</span>
+      <h2 style="margin:0; font-size:17px;">Kecocokan di Semua Perangkat Sekaligus</h2>
+      <span class="page-subtitle" style="font-size:12px;">Ringkasan apakah file ini lancar diputar di perangkat lain di rumah.</span>
     </div>
     <div class="table-wrap">
       <table class="data-table">

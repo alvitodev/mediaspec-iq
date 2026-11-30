@@ -300,6 +300,8 @@
     const cls = ev.verdict_code === "DIRECT_PLAY" ? "status-pass" : ev.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
     document.getElementById("verdict-badge-wrap").innerHTML = `<span class="status-chip ${cls}">${esc(ev.verdict_label)}</span>`;
     document.getElementById("verdict-headline").textContent = `${sp.title} pada ${item.profile}`;
+    const plainEl = document.getElementById("verdict-plain-summary");
+    if (plainEl) plainEl.textContent = ev.plain_summary || "";
     document.getElementById("score-text").textContent = `Skor: ${ev.compat_score}/100`;
     document.getElementById("score-bar-fill").style.width = `${ev.compat_score}%`;
 
@@ -307,31 +309,41 @@
       `<span class="status-chip ${ok ? "status-pass" : "status-fail"}">${ok ? yesTxt : noTxt}</span>`;
 
     document.getElementById("tile-video-val").textContent = `${sp.video_codec} ${sp.bit_depth}-bit (${sp.resolution_label}, ${sp.hdr_format || "SDR"})`;
-    document.getElementById("tile-video-chip").innerHTML = chip(ev.checks.video_ok && ev.checks.hdr_ok, "DIDUKUNG", !ev.checks.video_ok ? "TIDAK COCOK" : "PERLU TONE-MAP");
+    document.getElementById("tile-video-chip").innerHTML = chip(ev.checks.video_ok && ev.checks.hdr_ok, "COCOK", !ev.checks.video_ok ? "TIDAK COCOK" : "WARNA PUCAT");
 
     document.getElementById("tile-audio-val").textContent = `${sp.audio_profile || sp.audio_codec} (${sp.audio_channels || "2.0"})`;
-    document.getElementById("tile-audio-chip").innerHTML = chip(ev.checks.audio_ok, "NATIVE", "PERLU KONVERSI");
+    document.getElementById("tile-audio-chip").innerHTML = chip(ev.checks.audio_ok, "COCOK", "PERLU UBAH SUARA");
 
     const subText = sp.subtitle_tracks?.length ? sp.subtitle_tracks.join(", ") : sp.subtitle_format;
     document.getElementById("tile-sub-val").textContent = `Sub: ${subText} | .${sp.container}`;
-    document.getElementById("tile-sub-chip").innerHTML = chip(ev.checks.subtitle_ok && ev.checks.container_ok, "AMAN", "PERLU FIX");
+    document.getElementById("tile-sub-chip").innerHTML = chip(ev.checks.subtitle_ok && ev.checks.container_ok, "AMAN", "PERLU DISESUAIKAN");
 
-    const bwText = ev.video_mbps ? `${ev.video_mbps} Mbps` : "Estimasi ML";
+    const bwText = ev.video_mbps ? `${ev.video_mbps} Mbps` : "Perkiraan ML";
     document.getElementById("tile-net-val").textContent = `${bwText} (butuh ${ev.required_mbps || "-"} Mbps)`;
-    document.getElementById("tile-net-chip").innerHTML = chip(ev.checks.bandwidth_ok, "CUKUP", "RISIKO BUFFERING");
+    const netChipEl = document.getElementById("tile-net-chip");
+    if (!ev.checks.bandwidth_tested) {
+      netChipEl.innerHTML = '<span class="status-chip status-neutral">BELUM DIUJI</span>';
+    } else {
+      netChipEl.innerHTML = chip(ev.checks.bandwidth_ok, "CUKUP", "BERISIKO MACET");
+    }
 
     const issuesUl = document.getElementById("verdict-issues");
     issuesUl.innerHTML = ev.issues.length
       ? ev.issues.map((i) => `<li>${esc(i)}</li>`).join("")
-      : "<li>Tidak ditemukan kendala kompatibilitas pada target perangkat yang dipilih.</li>";
+      : "<li>Tidak ada masalah. File langsung cocok untuk perangkat ini.</li>";
 
-    const mlCls = ev.checks.bandwidth_ok ? "status-pass" : "status-fail";
+    const mlCls =
+      ml.efficiency_code === "normal"
+        ? "status-pass"
+        : ml.efficiency_code === "high" || ml.efficiency_code === "low"
+        ? "status-warn"
+        : "status-neutral";
     document.getElementById("ml-badge-wrap").innerHTML = `<span class="status-chip ${mlCls}">${esc(ml.efficiency_label)}</span>`;
     document.getElementById("ml-details").textContent = [
-      `Kluster Profil : ${ml.cluster_label || "N/A"}`,
-      `Bitrate Video  : ${ev.video_mbps ? ev.video_mbps + " Mbps" : "Estimasi ML: " + ((ml.predicted_bitrate_kbps || 0) / 1000).toFixed(2) + " Mbps"}`,
-      `Ukuran Aktual  : ${sp.size_mb ? sp.size_mb + " MB" : "Tidak dicantumkan"}`,
-      `Rentang Wajar  : ${ml.expected_range_mb ? ml.expected_range_mb[0] + " - " + ml.expected_range_mb[1] + " MB" : "Butuh durasi untuk estimasi ukuran"}`,
+      `Kategori Video : ${ml.cluster_label || "N/A"}`,
+      `Kecepatan Data : ${ev.video_mbps ? ev.video_mbps + " Mbps" : "Perkiraan ML: " + ((ml.predicted_bitrate_kbps || 0) / 1000).toFixed(2) + " Mbps"}`,
+      `Ukuran File    : ${sp.size_mb ? sp.size_mb + " MB" : "Tidak diisi"}`,
+      `Perkiraan Wajar: ${ml.expected_range_mb ? ml.expected_range_mb[0] + " - " + ml.expected_range_mb[1] + " MB" : "Isi durasi untuk melihat perkiraan ukuran"}`,
     ].join("\n");
     document.getElementById("bandwidth-summary").textContent = ev.bandwidth_note;
 
@@ -609,10 +621,10 @@
         document.getElementById("sim-save-gb").textContent = `${diffGB >= 0 ? "+" : ""}${diffGB.toFixed(1)} GB (${pct.toFixed(1)}%)`;
 
         document.getElementById("sim-tradeoff-note").textContent =
-          `Bitrate rata-rata berubah dari ${srcRow.bitrate_mbps} Mbps (${srcCodec}) menjadi ${dstRow.bitrate_mbps} Mbps (${dstCodec}). ` +
+          `Kecepatan data rata-rata berubah dari ${srcRow.bitrate_mbps} Mbps (${srcCodec}) menjadi ${dstRow.bitrate_mbps} Mbps (${dstCodec}). ` +
           (dstCodec === "AV1" || dstCodec === "HEVC"
-            ? "Catatan kompatibilitas: pastikan perangkat pemutar atau Smart TV mendukung dekoder hardware HEVC/AV1 agar tidak memicu server transcoding."
-            : "Catatan kompatibilitas: H.264 memiliki dukungan terluas pada perangkat lama.");
+            ? "Catatan: pastikan TV atau pemutar videomu mendukung format HEVC/AV1 agar tidak patah-patah."
+            : "Catatan: format H.264 didukung hampir semua perangkat lama maupun baru.");
 
         const ctx = document.getElementById("sim-bar-chart");
         if (simChart) simChart.destroy();
@@ -622,7 +634,7 @@
             labels: [`Asal (${srcCodec})`, `Target (${dstCodec})`],
             datasets: [
               {
-                label: "Total Storage (GB)",
+                label: "Ukuran Total (GB)",
                 data: [Number(srcGB.toFixed(1)), Number(dstGB.toFixed(1))],
                 backgroundColor: ["#52565C", "#C2410C"],
                 maxBarThickness: 72,
@@ -636,7 +648,7 @@
             scales: {
               y: {
                 beginAtZero: true,
-                title: { display: true, text: "Storage (GB)" },
+                title: { display: true, text: "Ukuran Total (GB)" },
               },
             },
           },

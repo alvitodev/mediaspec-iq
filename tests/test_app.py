@@ -148,9 +148,15 @@ class MediaSpecIQTestCase(unittest.TestCase):
             },
         )
         self.assertEqual(resp.status_code, 200)
-        ev = resp.get_json()["primary"]["evaluation"]
+        primary = resp.get_json()["primary"]
+        ev = primary["evaluation"]
+        ml = primary["ml"]
         self.assertEqual(ev["verdict_code"], "LIGHT_FIX")
         self.assertTrue(ev["checks"]["cascade_risk"])
+        self.assertFalse(ev["checks"]["bandwidth_tested"])
+        self.assertIsInstance(ev["plain_summary"], str)
+        self.assertTrue(len(ev["plain_summary"]) > 0)
+        self.assertIn(ml["efficiency_code"], {"normal", "high", "low", "estimate"})
         self.assertIn("-map 0:v", ev["ffmpeg_dual_audio_command"])
         self.assertIn("-c:a:0 copy", ev["ffmpeg_dual_audio_command"])
 
