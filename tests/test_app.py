@@ -112,6 +112,13 @@ class MediaSpecIQTestCase(unittest.TestCase):
         self.assertEqual(data["primary"]["spec"]["video_codec"], "HEVC")
         self.assertEqual(data["primary"]["evaluation"]["verdict_code"], "DIRECT_PLAY")
 
+        with patch.dict("os.environ", {"ALLOW_LOCAL_PROBE": "0"}):
+            blocked = self.client.post(
+                "/api/analyze",
+                json={"mode": "local_file", "target_profile": "smart_tv_modern", "content": sample_path},
+            )
+            self.assertEqual(blocked.status_code, 403)
+
     def test_api_analyze_3_layer_verdicts(self) -> None:
         r1 = self.client.post(
             "/api/analyze",

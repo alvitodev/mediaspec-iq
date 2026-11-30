@@ -111,6 +111,15 @@ def create_app() -> Flask:
         specs: list[dict[str, Any]] = []
         try:
             if mode == "local_file":
+                if os.environ.get("ALLOW_LOCAL_PROBE", "1") != "1":
+                    return (
+                        jsonify(
+                            {
+                                "error": "Inspeksi path lokal dinonaktifkan pada mode server publik (ALLOW_LOCAL_PROBE=0). Gunakan mode MediaInfo/.nfo, Nama File, atau JSON ffprobe."
+                            }
+                        ),
+                        403,
+                    )
                 raw_path = str(payload.get("content") or "").strip()
                 specs = parser.probe_local_path(raw_path)
             elif mode == "mediainfo":
@@ -282,5 +291,7 @@ def create_app() -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
+    host = os.environ.get("FLASK_HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="127.0.0.1", port=port, debug=True)
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host=host, port=port, debug=debug)
