@@ -16,7 +16,7 @@ Ever stared at a cryptic video filename like `2160p.WEB-DL.DDP5.1.DV.HDR.HEVC.mk
 ### 2. Why Do You Need It? (*Why*)
 - **Codec, HDR, & Subtitle Transcoding Triggers:** Legacy Smart TVs and browsers frequently reject `HEVC 10-bit`, **Dolby Vision Profile 5**, `DTS/TrueHD/E-AC-3 Atmos` audio, or **`ASS`/`PGS` subtitles** (which force Plex/Jellyfin servers into heavy CPU *burn-in video transcoding*).
 - **Network Bandwidth Bottlenecks:** Even when a file is codec-compatible (*Direct Play*), streaming will still buffer if its bitrate (e.g., 15 Mbps) exceeds your actual internet speed (e.g., 11 Mbps).
-- **Wasting Hours on Unnecessary Re-encoding:** Beginners often re-encode an entire video for hours just because `.mkv` won't play on a TV—when a 10-second lossless **remux** (`-c copy`) or audio-only conversion solves it.
+- **Wasting Hours on Unnecessary Re-encoding:** Beginners often re-encode an entire video for hours just because `.mkv` won't play on a TV (when a 10-second lossless **remux** `-c copy` or audio-only conversion solves it).
 - **Hidden Storage Waste:** With ML models trained on open legal video metadata, you can verify whether a file's size is normal or bloated for its duration, resolution, and codec.
 
 ### 3. Who Is It For? (*Who*)
@@ -60,19 +60,19 @@ See **[DESIGN.md](DESIGN.md)** for complete user flowcharts, system architecture
    - **3-Second Playback Test:** Plays `H.264`, `HEVC`, and `VP9` test clips to measure real `droppedVideoFrames`.
 4. **3-Layer Verdict + Household Matrix + Dual-Track Remediation:**
    - Evaluates **Codec/HDR/Audio/DV Profile 7 FEL compatibility**, **Audio+Subtitle cascade burn-in risk (`ASS`/`PGS`)**, and **Bandwidth headroom (1.35×)**.
-   - **Household Multi-Device Matrix:** Shows Direct Play / Remux / Transcode verdicts across all 7 device profiles at once.
+   - **Household Multi-Device Matrix:** Shows Direct Play / Remux / Transcode verdicts across the scanned browser profile plus all 7 stored device profiles at once.
    - **No-Conversion Path:** Suggests players (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, or external `.SRT` subtitles.
    - **File-Fix Path:** Generates the lightest `ffmpeg` command (fast remux `-c copy` + `-tag:v hvc1`, audio-only `-c:v copy -c:a aac`, subtitle stripping `-sn`, and **non-destructive Dual-Audio** keeping the original lossless track plus a compatible `AAC` track).
-5. **ML Lab & Storage Simulator (Trained on 153 Unique Real Samples):**
+5. **ML Lab & Storage Simulator (188 Real Samples Collected; 153 Used for Training):**
    - **Regression (`RandomForestRegressor`):** **$R^2 = 0.7782$**, MAE = `1030.91 kbps`, RMSE = `1871.63 kbps` for cross-codec file-size estimation with `source_origin` control.
    - **K-Means Clustering ($K=4$) + 2D PCA:** **Silhouette Score = `0.5939`** for encoding profile segmentation.
 
 ---
 
-## Open Training Dataset (100% Legal — 153 Unique Real Samples)
-The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) and deduplicated to 153 unique samples from two real sources:
+## Open Training Dataset (100% Legal: 188 Real Samples, 153 Used for Training)
+The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) with 188 samples collected; 153 are used for training after filtering 35 static color-bar clips (`smptebars`, <500 kbps) from the sweep as outliers, from two real sources:
 1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **118 real samples** of open/public-domain videos with actual duration, resolution, container, and file size.
-2. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **35 real samples** probed across `H.264`, `HEVC (8/10-bit)`, `VP9`, and `AAC`/`AC3`/`Opus`/`FLAC` audio.
+2. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **70 samples collected, 35 used** (35 static color-bar clips filtered) probed across `H.264`, `HEVC (8/10-bit)`, `VP9`, and `AAC`/`AC3`/`Opus`/`FLAC` audio.
 
 *(The application never scrapes tracker websites.)*
 
@@ -102,7 +102,7 @@ ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
 ## Roadmap
 
 - [x] 5W+1H concept, research gap analysis, Figma UI, 3-layer flowcharts, and wireframes (`DESIGN.md`)
-- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py` — 153 unique real samples)
+- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py`: 188 real samples collected, 153 used for training)
 - [x] SQLite schema (`device_profiles`, `audit_history`, `media_benchmarks`)
 - [x] Local/JSON `ffprobe` parser (Dolby Vision Profile 5/7 FEL/8.1, HDR10, Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & 3-layer + Household Matrix engine
 - [x] ML training (`RandomForestRegressor` $R^2 = 0.7782$ & `K-Means K=4` Silhouette $= 0.5939$)

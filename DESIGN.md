@@ -48,9 +48,12 @@ flowchart TD
 ```mermaid
 flowchart LR
     subgraph Offline["A. Persiapan Multi-Source Dataset Legal & Training ML"]
+        IA["Internet Archive JSON API<br/>(364 Sampel Video Publik Legal)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
+        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(48 Sampel: H264/HEVC/VP9)"] --> Merge
+        Merge --> CSV["data/media_dataset.csv<br/>(412 Sampel Nyata Terverifikasi)"]
         IA["Internet Archive JSON API<br/>(118 Sampel Video Publik Legal)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
-        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(35 Sampel Unik: H264/HEVC/VP9)"] --> Merge
-        Merge --> CSV["data/media_dataset.csv<br/>(153 Sampel Unik Nyata Terverifikasi)"]
+        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(70 Sampel: H264/HEVC/VP9)"] --> Merge
+        Merge --> CSV["data/media_dataset.csv<br/>(188 Sampel Nyata; 153 dipakai training setelah filter outlier)"]
         CSV --> NB["notebooks/train_models.ipynb"]
         NB --> Reg["models/size_estimator.pkl<br/>(Regresi Estimasi Ukuran)"]
         NB --> KM["models/encoding_clusters.pkl<br/>(K-Means + PCA 2D)"]
@@ -71,17 +74,17 @@ flowchart LR
 
 ## 3. Peta Halaman & Endpoint Flask
 
-| Route / Endpoint             |    Tipe     | Fungsi Utama                                                                                                                                          |
-| :--------------------------- | :---------: | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /`                      | Halaman Web | **Analyzer & Compatibility Checker** (Auto-scan device, speedtest ringan, input `.nfo`/nama file/`ffprobe`, verdict 3 lapis, saran player & `ffmpeg`) |
-| `GET /benchmarks`            | Halaman Web | **Dataset Explorer & ML Lab** (Grafik multi-source dataset, scatter plot PCA K-Means, kalkulator Regresi lintas _codec_)                              |
-| `GET /simulator`             | Halaman Web | **Storage & Migration Simulator** (Simulasi penghematan ruang & _bandwidth_ saat migrasi `H.264` → `HEVC`/`AV1`)                                      |
-| `GET /history`               | Halaman Web | **Audit History & Local System Check** (Riwayat dari SQLite + cek `ffmpeg`/`ffprobe` lokal saat _self-hosted_)                                        |
-| `POST /api/analyze`          |  REST API   | Parse input (`local_file` ffprobe, `.nfo`/MediaInfo, batch nama file, JSON `ffprobe`), cek codec/HDR + subtitle + bandwidth, inferensi ML, simpan ke SQLite |
-| `POST /api/speedtest`        |  REST API   | Uji kecepatan internet nyata ke Cloudflare Edge (`speed.cloudflare.com`, mengukur throughput Mbps dan latensi ms)                                       |
-| `POST /api/predict-size`     |  REST API   | Inferensi cepat model Regresi untuk kalkulator estimasi ukuran lintas _codec_                                                                         |
-| `GET /api/profiles`          |  REST API   | Mengambil daftar profil perangkat dari tabel SQLite `device_profiles`                                                                                 |
-| `GET /api/local-check`       |  REST API   | Cek status OS & ketersediaan `ffmpeg`/`ffprobe` lokal (mode _self-hosted_)                                                                            |
+| Route / Endpoint         |    Tipe     | Fungsi Utama                                                                                                                                                |
+| :----------------------- | :---------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                  | Halaman Web | **Analyzer & Compatibility Checker** (Auto-scan device, speedtest ringan, input `.nfo`/nama file/`ffprobe`, verdict 3 lapis, saran player & `ffmpeg`)       |
+| `GET /benchmarks`        | Halaman Web | **Dataset Explorer & ML Lab** (Grafik multi-source dataset, scatter plot PCA K-Means, kalkulator Regresi lintas _codec_)                                    |
+| `GET /simulator`         | Halaman Web | **Storage & Migration Simulator** (Simulasi penghematan ruang & _bandwidth_ saat migrasi `H.264` → `HEVC`/`AV1`)                                            |
+| `GET /history`           | Halaman Web | **Audit History & Local System Check** (Riwayat dari SQLite + cek `ffmpeg`/`ffprobe` lokal saat _self-hosted_)                                              |
+| `POST /api/analyze`      |  REST API   | Parse input (`local_file` ffprobe, `.nfo`/MediaInfo, batch nama file, JSON `ffprobe`), cek codec/HDR + subtitle + bandwidth, inferensi ML, simpan ke SQLite |
+| `POST /api/speedtest`    |  REST API   | Uji kecepatan internet nyata ke Cloudflare Edge (`speed.cloudflare.com`, mengukur throughput Mbps dan latensi ms)                                           |
+| `POST /api/predict-size` |  REST API   | Inferensi cepat model Regresi untuk kalkulator estimasi ukuran lintas _codec_                                                                               |
+| `GET /api/profiles`      |  REST API   | Mengambil daftar profil perangkat dari tabel SQLite `device_profiles`                                                                                       |
+| `GET /api/local-check`   |  REST API   | Cek status OS & ketersediaan `ffmpeg`/`ffprobe` lokal (mode _self-hosted_)                                                                                  |
 
 ---
 
@@ -219,9 +222,10 @@ flowchart LR
 - **Dials:** `ENERGY 2 / RHYTHM 2 / MOTION 1` (animasi hanya untuk umpan balik tekan tombol dan hover).
 
 ### Prinsip UX & Responsivitas (Mengacu `roadmap.sh/ux-design`)
+
 - **Visual Hierarchy & Guided 3-Step Flow:** Halaman utama dipecah menjadi 3 langkah bernomor (`1. Masukkan Sumber Media` -> `2. Pilih Perangkat Tujuan` -> `3. Hasil Diagnosa & Solusi`) agar pengguna langsung terarah tanpa dibanjiri kontrol teknis sekaligus.
-- **Hick's Law & Progressive Disclosure:** Pilihan target perangkat disajikan sebagai kartu visual berikon SVG, sementara *Speedtest Cloudflare*, diagnostik *codec* browser, dan rincian *Machine Learning* ditempatkan di dalam panel `<details>` yang bisa dibuka sesuai kebutuhan.
-- **3-State Responsive Reflow:** Tata letak dirancang *mobile-first* dengan 3 kondisi nyata (`<640px` 1 kolom + drawer menu, `640px-1023px` tablet 2 kolom, `>=1024px` desktop 3-4 kolom) serta tipografi fluid `clamp()` dan target sentuh minimum 44x44px.
+- **Hick's Law & Progressive Disclosure:** Pilihan target perangkat disajikan sebagai kartu visual berikon SVG, sementara _Speedtest Cloudflare_, diagnostik _codec_ browser, dan rincian _Machine Learning_ ditempatkan di dalam panel `<details>` yang bisa dibuka sesuai kebutuhan.
+- **3-State Responsive Reflow:** Tata letak dirancang _mobile-first_ dengan 3 kondisi nyata (`<640px` 1 kolom + drawer menu, `640px-1023px` tablet 2 kolom, `>=1024px` desktop 3-4 kolom) serta tipografi fluid `clamp()` dan target sentuh minimum 44x44px.
 
 - **Palet Warna (Light Chassis & Dark Rack):** Kanvas `#E8E6E1` dengan panel `#F4F3EF` (dan mode gelap `#16181B` / `#202327`) dipilih agar teks teknis panjang nyaman dibaca tanpa silau, sementara satu warna aksen `#C2410C` hanya dipakai pada tombol aksi utama agar fokus pengguna langsung tertuju ke tombol analisis.
 - **Tipografi (`IBM Plex Sans` & `IBM Plex Mono`):** `IBM Plex Sans` dipilih karena karakternya tegas untuk antarmuka teknis, sedangkan `IBM Plex Mono` hanya dipakai untuk angka telemetri, bitrate, codec, dan perintah `ffmpeg` agar sejajar vertikal dan mudah disalin.

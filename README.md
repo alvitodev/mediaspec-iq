@@ -16,7 +16,7 @@ Pernah melihat nama berkas video penuh kode teknis seperti `2160p.WEB-DL.DDP5.1.
 ### 2. Mengapa Kamu Membutuhkan Ini? (*Why*)
 - **Buffering Akibat Codec, HDR, & Subtitle (*Transcoding*):** Smart TV lama atau browser sering tidak mendukung `HEVC 10-bit`, **Dolby Vision Profile 5**, audio `DTS/TrueHD/E-AC-3 Atmos`, atau **subtitle `ASS`/`PGS`** (yang memaksa server Plex/Jellyfin menempelkan subtitle ulang ke video / *burn-in transcoding* sehingga CPU 100%).
 - **Buffering Akibat Bandwidth Tidak Cukup:** Meski *codec* cocok (*Direct Play*), jika bitrate video (misal 15 Mbps) lebih besar daripada kecepatan internetmu (misal 11 Mbps), pemutaran *streaming* tetap akan putus-putus.
-- **Salah Langkah Memperbaiki File:** Pemula sering melakukan *re-encode* seluruh video berjam-jam (yang merusak kualitas gambar) hanya karena `.mkv` tidak terbaca di TV—padahal cukup ganti wadah (*remux* `-c copy`) atau ubah audionya saja dalam **hitungan detik**.
+- **Salah Langkah Memperbaiki File:** Pemula sering melakukan *re-encode* seluruh video berjam-jam (yang merusak kualitas gambar) hanya karena `.mkv` tidak terbaca di TV (padahal cukup ganti wadah *remux* `-c copy` atau ubah audionya saja dalam **hitungan detik**).
 - **Ukuran File Boros (*Bloated*) Tanpa Sadar:** Dengan model *Machine Learning* yang dilatih dari dataset metadata video legal, pengguna bisa mengetahui apakah ukuran sebuah file masih wajar untuk durasi, resolusi, dan *codec*-nya.
 
 ### 3. Siapa yang Cocok Memakai Ini? (*Who*)
@@ -60,19 +60,19 @@ Detail lengkap **Flowchart Alur Pengguna, Arsitektur Sistem, Skema Database, dan
    - **Tes Klip Sampel (3 detik):** Memutar klip `H.264`, `HEVC`, dan `VP9` langsung di browser untuk mengukur `droppedVideoFrames`.
 4. **Evaluasi 3 Lapis + Matriks Rumah Tangga + Rekomendasi 2 Jalur:**
    - Menilai kecocokan **Video/HDR/Audio/DV Profile 7 FEL**, **Risiko Cascade Audio+Subtitle (`ASS`/`PGS`)**, dan **Margin Aman Bandwidth (1.35×)**.
-   - **Household Multi-Device Matrix:** Menampilkan status *Direct Play* / *Remux* / *Transcode* di seluruh 7 profil perangkat secara bersamaan.
+   - **Household Multi-Device Matrix:** Menampilkan status *Direct Play* / *Remux* / *Transcode* di profil hasil scan browser + 7 profil perangkat tersimpan secara bersamaan.
    - **Jalur Tanpa Konversi:** Rekomendasi *player* (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, atau pemakaian subtitle `.SRT`.
    - **Jalur Perbaikan File:** Generator perintah `ffmpeg` paling ringan (*remux* `-c copy` + `-tag:v hvc1`, konversi audio `-c:v copy -c:a aac`, strip subtitle `-sn`, serta **Dual-Audio non-destruktif** yang mempertahankan *track lossless* asli sambil menambah *track* `AAC` kompatibel).
-5. **Laboratorium ML & Simulator Storage (Dataset Nyata 153 Sampel Unik):**
+5. **Laboratorium ML & Simulator Storage (188 Sampel Nyata; 153 Dipakai Training):**
    - **Regresi (`RandomForestRegressor`):** **$R^2 = 0.7782$**, MAE = `1030.91 kbps`, RMSE = `1871.63 kbps` untuk estimasi ukuran wajar lintas *codec* dengan kontrol `source_origin`.
    - **K-Means Clustering ($K=4$) + PCA 2D:** **Silhouette Score = `0.5939`** untuk pemetaan profil *encoding*.
 
 ---
 
-## Sumber Dataset Pelatihan (100% Legal — 153 Sampel Unik Nyata)
-Dataset [data/media_dataset.csv](data/media_dataset.csv) dibangun secara terbuka oleh [scripts/build_dataset.py](scripts/build_dataset.py) dan disaring menjadi 153 sampel unik dari dua sumber nyata:
+## Sumber Dataset Pelatihan (100% Legal: 188 Sampel Nyata, 153 Dipakai Training)
+Dataset [data/media_dataset.csv](data/media_dataset.csv) dibangun secara terbuka oleh [scripts/build_dataset.py](scripts/build_dataset.py) sebanyak 188 sampel terkumpul; 153 dipakai untuk pelatihan setelah 35 klip *color-bar* statis (`smptebars`, <500 kbps) dari *sweep* difilter sebagai *outlier* dari dua sumber nyata:
 1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **118 sampel** video publik terbuka dengan durasi, resolusi, kontainer, dan ukuran berkas aktual.
-2. **Eksperimen *Encoding Sweep* Lokal (`ffmpeg` + `ffprobe`):** **35 sampel** hasil pengukuran langsung lintas `H.264`, `HEVC (8/10-bit)`, `VP9`, dan audio `AAC`/`AC3`/`Opus`/`FLAC`.
+2. **Eksperimen *Encoding Sweep* Lokal (`ffmpeg` + `ffprobe`):** **70 sampel terkumpul, 35 dipakai** (35 klip *color-bar* statis difilter) hasil pengukuran langsung lintas `H.264`, `HEVC (8/10-bit)`, `VP9`, dan audio `AAC`/`AC3`/`Opus`/`FLAC`.
 
 *(Aplikasi tidak pernah melakukan scraping ke situs tracker mana pun.)*
 
@@ -94,7 +94,7 @@ mediaspec-iq/
 ├── notebooks/
 │   └── train_models.ipynb        # Notebook pelatihan & evaluasi model ML (tereksekusi)
 ├── data/
-│   ├── media_dataset.csv         # Dataset metadata video legal (153 sampel unik pasca-deduplikasi)
+│   ├── media_dataset.csv         # 188 sampel metadata video legal (153 dipakai training setelah filter outlier)
 │   └── clustered_benchmarks.csv  # Dataset dengan label kluster & koordinat PCA 2D
 ├── models/
 │   ├── size_estimator.pkl        # Model RandomForestRegressor terlatih
@@ -151,7 +151,7 @@ ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
 ## Roadmap Pengembangan
 
 - [x] Perumusan konsep 5W+1H, *research gap*, desain Figma, flowchart 3 lapis, & wireframe (`DESIGN.md`)
-- [x] Pipeline pengumpulan dataset legal multi-sumber (`scripts/build_dataset.py` — 153 sampel unik nyata)
+- [x] Pipeline pengumpulan dataset legal multi-sumber (`scripts/build_dataset.py`: 188 sampel nyata, 153 dipakai training)
 - [x] Skema database SQLite (`device_profiles`, `audit_history`, `media_benchmarks`)
 - [x] Parser `ffprobe` lokal/JSON (Dolby Vision Profile 5/7 FEL/8.1, HDR10, Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & evaluasi 3 lapis + Household Matrix
 - [x] Pelatihan model ML (`RandomForestRegressor` $R^2 = 0.7782$ & `K-Means K=4` Silhouette $= 0.5939$)
