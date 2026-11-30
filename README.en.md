@@ -1,46 +1,45 @@
 # MediaSpec IQ
 
-🌐 **Language:** [Indonesia](README.md) | **English** | 📐 [Flowcharts & UI Wireframes (ID)](DESIGN.md)
+🌐 **Language:** [Indonesia](README.md) | **English** | 📐 [Flowcharts & UI Wireframes (ID)](DESIGN.md) | 🎨 [Figma Design](https://www.figma.com/design/IBsoYiaEgBcSgHA6WqR4xA)
 
-**A Flask-based web application that scans your device's codec capabilities and network throughput, analyzes video specs (MediaInfo / `.nfo` reports, filenames, or `ffprobe` JSON), predicts buffering/transcoding risks across Video, Audio, Subtitles, and Bandwidth, and generates actionable player settings and lightweight `ffmpeg` fix commands.**
+**A Flask-based web application that scans your device's codec capabilities and real internet throughput (Cloudflare Edge), inspects local video files/folders via `ffprobe` or MediaInfo/`.nfo` text (including Dolby Vision, HDR10, Atmos, & Subtitles), flags buffering/transcoding risks, and generates actionable player settings and lightweight `ffmpeg` fix commands.**
 
 ---
 
 ## Why Does MediaSpec IQ Exist? (5W + 1H)
 
 ### 1. What is MediaSpec IQ? (*What*)
-Ever stared at a cryptic video filename like `1080p.HEVC.10bit.DDP5.1.Atmos.mkv` or a long **MediaInfo / `.nfo`** report? Or played a movie only to get **silent audio on your TV**, **sudden buffering when enabling subtitles**, or **unexpectedly massive file sizes**?
+Ever stared at a cryptic video filename like `2160p.WEB-DL.DDP5.1.DV.HDR.HEVC.mkv` or a long **MediaInfo / `.nfo`** report? Or played a movie only to get **silent audio on your TV**, **sudden buffering when enabling subtitles**, **purple/washed-out Dolby Vision colors**, or **unexpectedly massive file sizes**?
 
-**MediaSpec IQ** is a **Python (Flask) + SQLite** web app that translates technical video specs into plain language, checks them against your device capabilities and internet speed, and gives immediate, practical fixes.
+**MediaSpec IQ** is a **Python (Flask) + SQLite** web app that translates technical video specs into plain language, checks them against your device capabilities and real internet speed, and gives immediate, practical fixes.
 
 ### 2. Why Do You Need It? (*Why*)
-Real-world playback issues come from **four combined factors** that often trip up beginners and server admins alike:
-- **Codec & Subtitle Transcoding Triggers:** Legacy Smart TVs and browsers frequently reject `HEVC 10-bit`, `DTS/TrueHD` audio, or even **`ASS`/`PGS` subtitles** (which force Plex/Jellyfin servers into heavy CPU *burn-in video transcoding*).
-- **Network Bandwidth Bottlenecks:** Even when a file is codec-compatible (*Direct Play*), streaming will still buffer if its bitrate (e.g., 25 Mbps) exceeds your actual Wi-Fi/internet speed (e.g., 15 Mbps).
+- **Codec, HDR, & Subtitle Transcoding Triggers:** Legacy Smart TVs and browsers frequently reject `HEVC 10-bit`, **Dolby Vision Profile 5**, `DTS/TrueHD/E-AC-3 Atmos` audio, or **`ASS`/`PGS` subtitles** (which force Plex/Jellyfin servers into heavy CPU *burn-in video transcoding*).
+- **Network Bandwidth Bottlenecks:** Even when a file is codec-compatible (*Direct Play*), streaming will still buffer if its bitrate (e.g., 15 Mbps) exceeds your actual internet speed (e.g., 11 Mbps).
 - **Wasting Hours on Unnecessary Re-encoding:** Beginners often re-encode an entire video for hours just because `.mkv` won't play on a TV—when a 10-second lossless **remux** (`-c copy`) or audio-only conversion solves it.
-- **Hidden Storage Waste:** With ML models trained on open multi-source video metadata, you can verify whether a file's size is normal or bloated for its duration, resolution, and codec.
+- **Hidden Storage Waste:** With ML models trained on open legal video metadata, you can verify whether a file's size is normal or bloated for its duration, resolution, and codec.
 
 ### 3. Who Is It For? (*Who*)
 - **Everyday Users & Media Collectors:** Make sure movies, animations, and recordings play smoothly on TVs, phones, and laptops.
-- **Home Media Server Admins (Plex / Jellyfin / Emby):** Maximize *Direct Play* (including `ASS`/`PGS` subtitle burn-in and bandwidth checks) to prevent CPU spikes.
+- **Home Media Server Admins (Plex / Jellyfin / Emby):** Maximize *Direct Play* (including `ASS`/`PGS` subtitle burn-in, Dolby Vision fallback, and bandwidth checks) to prevent CPU spikes.
 - **Video Editors, Creators, & Junior Technicians:** Fast spec audits and copy-paste `ffmpeg` remediation commands.
 
 ### 4. When Should You Use It? (*When*)
 - **Before archiving or transferring videos** to a NAS, external drive, or media server.
-- **When troubleshooting playback issues** (missing audio, stuttering streams, subtitle lag).
+- **When troubleshooting playback issues** (missing audio, purple/washed-out HDR, stuttering streams, subtitle lag).
 - **When planning codec migrations** (`H.264` → `HEVC` / `AV1`) to save disk space and bandwidth.
 
 ### 5. Where Does It Run? (*Where*)
-In any **modern web browser**, powered by a **Flask + SQLite** backend (runs locally as a self-hosted tool or deployed to a web server).
+In any **modern web browser**, powered by a **Flask + SQLite** backend (runs locally as a self-hosted tool for direct `ffprobe` inspection, or deployed to a public server with `ALLOW_LOCAL_PROBE=0`).
 
 ### 6. How Does It Work? (*How*)
 
 ```mermaid
 flowchart LR
-    A["1. Device & Network Scan<br/>(MediaCapabilities + Speedtest + Sample Clip)"] --> B["2. Media Input<br/>(MediaInfo/.nfo / Filename / ffprobe)"]
-    B --> C["3. 3-Layer Analysis Engine<br/>(Codec + Subtitle ASS/PGS + Bandwidth)"]
+    A["1. Media Input<br/>(Local ffprobe, MediaInfo/.nfo,<br/>Filename, or Manual)"] --> B["2. Target Device & Network<br/>(Browser Auto-Scan / SQLite Profile<br/>+ Real Cloudflare Speedtest)"]
+    B --> C["3. 3-Layer Analysis Engine<br/>(Codec/DV/HDR + Subtitle + Bandwidth)"]
     C --> D["4a. Dual-Track Advice<br/>(Player Settings + ffmpeg Command)"]
-    C --> E["4b. ML Analysis<br/>(Size Regression + K-Means Profile)"]
+    C --> E["4b. ML Analysis<br/>(RandomForest Regression + K-Means)"]
     D --> F["5. SQLite History & Dashboard<br/>(Saved Audits + Storage Simulator)"]
     E --> F
 ```
@@ -51,103 +50,60 @@ See **[DESIGN.md](DESIGN.md)** for complete user flowcharts, system architecture
 
 ## Core Features
 
-1. **Zero-Install Device Scanner + Lightweight Speedtest + Live Sample Playback Test:**
+1. **Guided 3-Step Flow + SVG Icon System:** Clear step-by-step workflow (*1. Media Source → 2. Target Device → 3. Diagnosis & Fixes*) with Light Chassis / Dark Rack themes and 3-state responsive reflow (Mobile, Tablet, Desktop).
+2. **Local File/Folder `ffprobe` Inspector & Multi-Input:**
+   - Probes single files or entire season folders directly with `ffprobe` (detecting **Dolby Vision Profile 5/8.1**, **HDR10**, **Dolby Digital Plus + Atmos**, audio channels, and all subtitle tracks).
+   - Also supports **MediaInfo / `.nfo`** text reports, batch filenames (`guessit` & `anitopy`), `ffprobe` JSON, and manual specs.
+3. **Browser Auto-Scan + Real Cloudflare Speedtest + 3-Second Sample Clip Test:**
    - Scans `H.264`, `HEVC`, `VP9`, `AV1`, hardware acceleration, and `HDR` via `navigator.mediaCapabilities` & WebGL.
-   - Measures real-time download throughput (Mbps) to check if your network meets the safe bitrate margin (1.25×–1.5×) for smooth streaming.
-   - Plays short 3-second open-source test clips to measure real `droppedVideoFrames` on your device.
-2. **Multi-Input Technical Parser (MediaInfo / `.nfo`, Filenames, `ffprobe` JSON, Manual):**
-   - Parses standard **MediaInfo** text reports / uploaded **`.nfo`** files (extracting Video, Audio, **Subtitles**, Duration, Size, and Bitrate), batch filenames (`guessit` & `anitopy`), and `ffprobe` JSON.
-3. **3-Layer Verdict + Dual-Track Remediation:**
-   - Evaluates **Codec compatibility**, **Subtitle burn-in risk (`ASS`/`PGS`)**, and **Bandwidth headroom**.
-   - **No-Conversion Path:** Suggests players (`mpv`, `VLC`, `PotPlayer`), OS extensions, external `.SRT` subtitles, or hardware decoding settings.
-   - **File-Fix Path:** Generates the lightest `ffmpeg` command (fast remux `-c copy`, audio-only `-c:v copy -c:a aac`, or subtitle stripping).
-4. **ML Lab (Multi-Source Legal Dataset):**
-   - **Regression Size Estimator:** Flags bloated or over-compressed files across codecs.
-   - **K-Means Clustering + 2D PCA:** Groups encoding profiles (*Compact Mobile, Balanced Streaming, High-Bitrate Archival, Legacy Compatible*).
-5. **Storage & Bandwidth Simulator + Audit History (SQLite):** Estimates GB/TB and streaming bandwidth saved during codec migrations and logs user audits in SQLite.
+   - **Real WAN Speedtest (`POST /api/speedtest`):** Measures latency and real download throughput against **Cloudflare Edge** (`speed.cloudflare.com`), never localhost loopback.
+   - **3-Second Playback Test:** Plays `H.264`, `HEVC`, and `VP9` test clips to measure real `droppedVideoFrames`.
+4. **3-Layer Verdict + Dual-Track Remediation:**
+   - Evaluates **Codec/HDR/Audio compatibility**, **Subtitle burn-in risk (`ASS`/`PGS`)**, and **Bandwidth headroom (1.35×)**.
+   - **No-Conversion Path:** Suggests players (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, or external `.SRT` subtitles.
+   - **File-Fix Path:** Generates the lightest `ffmpeg` command (fast remux `-c copy`, audio-only `-c:v copy -c:a aac`, or subtitle stripping `-sn`).
+5. **ML Lab & Storage Simulator (Trained on 412 Real Samples):**
+   - **Regression (`RandomForestRegressor`):** **$R^2 = 0.8225$**, MAE = `253.84 kbps`, RMSE = `525.31 kbps` for cross-codec file-size estimation.
+   - **K-Means Clustering ($K=4$) + 2D PCA:** **Silhouette Score = `0.7473`** for encoding profile segmentation.
 
 ---
 
-## Open Multi-Source Training Dataset (100% Legal)
-To cover both legacy and modern codecs (`H.264`, `HEVC 10-bit`, `VP9`, `AV1`, 720p–4K), the training dataset combines three open sources:
-1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** Public-domain/open video metadata with exact duration and file size.
-2. **Open Video Compression Research Datasets:** Cross-codec, multi-resolution benchmarks (**YouTube-UGC**, **SEPE-8K-Dataset**, **INRS Audiovisual Quality Dataset**).
-3. **Local `ffmpeg`/`ffprobe` Encoding Sweep:** Controlled encoding benchmarks on open-source test clips (**Blender Open Movies / Xiph Derf's Collection**) covering `H.264`, `HEVC 8/10-bit`, `VP9`, `AV1`, and modern audio formats.
+## Open Training Dataset (100% Legal — 412 Real Samples)
+The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) from two real sources:
+1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **364 real samples** of open/public-domain videos with actual duration, resolution, container, and file size.
+2. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **48 real samples** probed across `H.264`, `HEVC (8/10-bit)`, `VP9`, and `AAC`/`AC3`/`Opus`/`FLAC` audio.
 
-*(The application never scrapes tracker websites; MediaInfo/`.nfo` parsing operates strictly on user-supplied text.)*
-
----
-
-## Planned Project Structure (Flask)
-
-```text
-mediaspec-iq/
-├── app.py                        # Flask application entry point
-├── config.py                     # App & SQLite configuration
-├── core/
-│   ├── database.py               # SQLite schema (device_profiles, audit_history, benchmarks)
-│   ├── parser.py                 # MediaInfo/.nfo, guessit, anitopy & ffprobe JSON validator
-│   ├── compatibility.py          # 3-layer evaluation (codec, subtitle, bandwidth) & ffmpeg builder
-│   └── ml_service.py             # Trained scikit-learn Regression & K-Means inference
-├── scripts/
-│   └── build_dataset.py          # Legal multi-source dataset collector & merger
-├── notebooks/
-│   └── train_models.ipynb        # EDA, K-Means + PCA & Regression model training
-├── data/                         # Clean multi-source CSV dataset
-├── models/                       # Serialized trained models (.pkl)
-├── templates/                    # Jinja2 HTML views
-├── static/
-│   ├── css/                      # Stylesheets
-│   ├── js/                       # MediaCapabilities scanner, speedtest, sample player & Chart.js
-│   └── samples/                  # Short 3-second open-source test clips for playback tests
-├── DESIGN.md                     # Detailed flowcharts & UI wireframes
-├── requirements.txt
-├── .gitignore
-├── README.md
-└── README.en.md
-```
-
----
-
-## Tech Stack
-
-- **Backend & Database:** Python, `Flask`, `Jinja2`, `SQLite`
-- **Frontend & Browser Diagnostics:** HTML5, Tailwind CSS (CDN), Vanilla JS, **Media Capabilities API**, `getVideoPlaybackQuality()`, `Chart.js` / `Plotly.js`
-- **Metadata Parsing:** **MediaInfo / `.nfo`** text parser, `guessit`, `anitopy`, `ffprobe` JSON schema, `requests`
-- **Data Science & ML:** `pandas`, `numpy`, `scikit-learn`, `joblib`
+*(The application never scrapes tracker websites.)*
 
 ---
 
 ## Running Locally
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/alvitodev/mediaspec-iq.git
 cd mediaspec-iq
-
-# 2. Create and activate a virtual environment
 python -m venv venv
-# Windows:
-venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
-
-# 3. Install dependencies
+# Windows: venv\Scripts\activate | Linux/macOS: source venv/bin/activate
 pip install -r requirements.txt
-
-# 4. Run Flask server
 python app.py
 ```
 
 Open `http://127.0.0.1:5000` in your browser.
 
+### Public Server Deployment Note
+When deploying to a public server (Render / Railway / VPS), run with `gunicorn` and disable local disk probing:
+```bash
+ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
+```
+
 ---
 
 ## Roadmap
 
-- [x] 5W+1H concept, research gap analysis, 3-layer flowcharts, and UI wireframes (`DESIGN.md`)
-- [ ] Legal multi-source dataset pipeline (`scripts/build_dataset.py`)
-- [ ] SQLite schema (`device_profiles`, `audit_history`, `media_benchmarks`)
-- [ ] MediaInfo/`.nfo` parser, `guessit`/`anitopy`, `ffprobe` JSON & 3-layer evaluation engine
-- [ ] ML model training (size regression & encoding profile K-Means clustering)
-- [ ] Full Flask UI + Browser Auto-Scan + Speedtest + Sample Playback Test
+- [x] 5W+1H concept, research gap analysis, Figma UI, 3-layer flowcharts, and wireframes (`DESIGN.md`)
+- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py` — 412 real samples)
+- [x] SQLite schema (`device_profiles`, `audit_history`, `media_benchmarks`)
+- [x] Local/JSON `ffprobe` parser (Dolby Vision/HDR10/Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & 3-layer engine
+- [x] ML training (`RandomForestRegressor` $R^2 = 0.8225$ & `K-Means K=4` Silhouette $= 0.7473$)
+- [x] Guided 3-step Flask UI with SVG icons, Browser Auto-Scan, real Cloudflare Speedtest, & 3-sec clip tester
+- [x] Automated test suite (`tests/test_app.py`) & production env guards (`ALLOW_LOCAL_PROBE`, `FLASK_DEBUG`)

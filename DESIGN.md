@@ -48,10 +48,9 @@ flowchart TD
 ```mermaid
 flowchart LR
     subgraph Offline["A. Persiapan Multi-Source Dataset Legal & Training ML"]
-        IA["Internet Archive JSON API<br/>(Durasi & Ukuran Video Publik)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
-        OpenDS["Dataset Riset Terbuka<br/>(YouTube-UGC / SEPE-8K / INRS)"] --> Merge
-        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(Klip Blender/Xiph: H264/HEVC/AV1)"] --> Merge
-        Merge --> CSV["data/media_dataset.csv<br/>(800-1000+ Sampel Seimbang)"]
+        IA["Internet Archive JSON API<br/>(364 Sampel Video Publik Legal)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
+        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(48 Sampel: H264/HEVC/VP9)"] --> Merge
+        Merge --> CSV["data/media_dataset.csv<br/>(412 Sampel Nyata Terverifikasi)"]
         CSV --> NB["notebooks/train_models.ipynb"]
         NB --> Reg["models/size_estimator.pkl<br/>(Regresi Estimasi Ukuran)"]
         NB --> KM["models/encoding_clusters.pkl<br/>(K-Means + PCA 2D)"]
