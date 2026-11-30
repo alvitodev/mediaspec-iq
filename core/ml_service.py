@@ -37,20 +37,26 @@ def predict_bitrate_kbps(spec: dict[str, Any]) -> float | None:
     w = int(spec.get("width") or 1920)
     h = int(spec.get("height") or 1080)
     megapixels = (w * h) / 1_000_000.0
+    vcodec = str(spec.get("video_codec") or "H.264")
+    is_av1 = vcodec == "AV1"
+    query_codec = "HEVC" if is_av1 else vcodec
+
     row = pd.DataFrame(
         [
             {
+                "source_origin": "ffmpeg_sweep",
                 "megapixels": megapixels,
                 "bit_depth": int(spec.get("bit_depth") or 8),
                 "content_type": str(spec.get("content_type") or "Live-Action"),
-                "video_codec": str(spec.get("video_codec") or "H.264"),
-                "audio_codec": str(spec.get("audio_codec") or "AAC"),
-                "container": str(spec.get("container") or "mp4"),
+                "video_codec": query_codec,
             }
         ]
     )
     pred_log = float(size_model.predict(row)[0])
-    return round(float(np.expm1(pred_log)), 2)
+    pred_kbps = float(np.expm1(pred_log))
+    if is_av1:
+        pred_kbps *= 0.82  # Documented ~18% AV1 efficiency gain over HEVC
+    return round(pred_kbps, 2)
 
 
 def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
@@ -66,13 +72,14 @@ def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
 
     if pred_kbps and dur_sec and dur_sec > 0:
         expected_mb = round((pred_kbps * float(dur_sec)) / 8192.0, 2)
-        expected_range_mb = [round(expected_mb * 0.7, 1), round(expected_mb * 1.35, 1)]
+        low_mb = round(expected_mb * 0.65, 1)
+        high_mb = round(expected_mb * 1.35, 1)
+        expected_range_mb = [low_mb, high_mb]
         if actual_mb and actual_mb > 0:
-            ratio = float(actual_mb) / expected_mb
-            if ratio > 1.45:
-                efficiency_label = "Boros / High-Bitrate (Bloated)"
-            elif ratio < 0.6:
-                efficiency_label = "Sangat Terkompresi (Cek Kualitas)"
+            if float(actual_mb) > high_mb:
+                efficiency_label = "Boros / High-Bitrate (Di Atas Rentang)"
+            elif float(actual_mb) < low_mb:
+                efficiency_label = "Sangat Terkompresi (Di Bawah Rentang)"
             else:
                 efficiency_label = "Efisiensi Wajar"
 
@@ -83,9 +90,9 @@ def analyze_ml(spec: dict[str, Any]) -> dict[str, Any]:
         w = int(spec.get("width") or 1920)
         h = int(spec.get("height") or 1080)
         megapixels = (w * h) / 1_000_000.0
-        bit_depth = int(spec.get("bit_depth") or 8)
+        log_mp = float(np.log1p(megapixels))
         is_modern = 1 if str(spec.get("video_codec")) in {"HEVC", "AV1", "VP9"} else 0
-        feats = np.array([[np.log1p(used_kbps), megapixels, bit_depth, is_modern]])
+        feats = np.array([[np.log1p(used_kbps), log_mp, is_modern]])
         scaled = cluster_bundle["scaler"].transform(feats)
         cid = int(cluster_bundle["kmeans"].predict(scaled)[0])
         pca_xy = cluster_bundle["pca"].transform(scaled)[0]

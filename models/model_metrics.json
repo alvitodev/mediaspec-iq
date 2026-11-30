@@ -1,81 +1,76 @@
 {
-  "total_samples": 412,
+  "total_samples": 153,
   "sources": {
-    "internet_archive": 364,
-    "ffmpeg_sweep": 48
+    "internet_archive": 118,
+    "ffmpeg_sweep": 35
   },
   "codec_distribution": {
-    "MPEG4": 219,
-    "H.264": 85,
-    "OGG VIDEO": 43,
-    "HEVC": 24,
-    "CINEPACK": 19,
-    "MATROSKA": 8,
-    "VP9": 8,
-    "QUICKTIME": 4,
-    "WEBM": 2
+    "MPEG4": 83,
+    "H.264": 46,
+    "HEVC": 18,
+    "VP9": 6
   },
   "regression_comparison": {
     "LinearRegression": {
-      "r2_log": 0.2254,
-      "mae_kbps": 1287.67,
-      "rmse_kbps": 6947.71
+      "r2_log": 0.5774,
+      "mae_kbps": 1764.54,
+      "rmse_kbps": 2529.61
     },
     "RandomForestRegressor": {
-      "r2_log": 0.8225,
-      "mae_kbps": 253.84,
-      "rmse_kbps": 525.31
+      "r2_log": 0.7782,
+      "mae_kbps": 1030.91,
+      "rmse_kbps": 1871.63
     },
     "GradientBoostingRegressor": {
-      "r2_log": 0.7746,
-      "mae_kbps": 389.22,
-      "rmse_kbps": 1389.77
+      "r2_log": 0.763,
+      "mae_kbps": 1150.82,
+      "rmse_kbps": 2005.24
     }
   },
   "best_model_name": "RandomForestRegressor",
-  "r2_score": 0.8225,
-  "mae_kbps": 253.84,
-  "rmse_kbps": 525.31,
+  "r2_score": 0.7782,
+  "mae_kbps": 1030.91,
+  "rmse_kbps": 1871.63,
   "silhouette_scores": {
-    "2": 0.7618,
-    "3": 0.7159,
-    "4": 0.7473,
-    "5": 0.7577,
-    "6": 0.7302
+    "2": 0.5962,
+    "3": 0.5541,
+    "4": 0.5939,
+    "5": 0.6483,
+    "6": 0.6592
   },
-  "best_silhouette_k4": 0.7473,
+  "best_silhouette_k4": 0.5939,
   "cluster_summaries": [
     {
       "cluster_id": 0,
-      "label": "Compact / Low-Bitrate",
-      "count": 356,
-      "mean_bitrate_kbps": 779.5,
-      "mean_megapixels": 0.38,
+      "label": "Legacy / Standard Compatible",
+      "count": 59,
+      "mean_bitrate_kbps": 4886.3,
+      "mean_megapixels": 0.72,
       "modern_ratio": 0.0
     },
     {
       "cluster_id": 1,
-      "label": "Legacy / Standard Compatible",
-      "count": 12,
-      "mean_bitrate_kbps": 2606.5,
+      "label": "Balanced Modern Streaming",
+      "count": 16,
+      "mean_bitrate_kbps": 4420.5,
       "mean_megapixels": 1.5,
       "modern_ratio": 1.0
     },
     {
       "cluster_id": 2,
-      "label": "High-Bitrate Archival",
-      "count": 24,
-      "mean_bitrate_kbps": 7585.5,
-      "mean_megapixels": 2.87,
+      "label": "Compact / Low-Bitrate",
+      "count": 67,
+      "mean_bitrate_kbps": 605.8,
+      "mean_megapixels": 0.42,
       "modern_ratio": 0.0
     },
     {
       "cluster_id": 3,
-      "label": "Balanced Modern Streaming",
-      "count": 20,
-      "mean_bitrate_kbps": 2996.2,
-      "mean_megapixels": 1.5,
-      "modern_ratio": 1.0
+      "label": "High-Bitrate Archival",
+      "count": 11,
+      "mean_bitrate_kbps": 12401.0,
+      "mean_megapixels": 8.29,
+      "modern_ratio": 0.727
     }
   ]
 }

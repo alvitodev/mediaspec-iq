@@ -2,15 +2,14 @@
 
 Sources:
 1. Internet Archive Public JSON API (archive.org/advancedsearch.php & /metadata/{id})
-2. Local ffmpeg + ffprobe controlled encoding sweep across modern codecs (H.264, HEVC 8/10-bit, VP9, AV1)
-   Also generates 3-second open-source playback test clips in static/samples/.
+2. Local ffmpeg + ffprobe controlled encoding sweep across matched CRF profiles (H.264, HEVC 8/10-bit, VP9)
+   across 720p, 1080p, and 2160p, plus 3-second playback test clips in static/samples/.
 """
 
 from __future__ import annotations
 
 import csv
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -89,7 +88,7 @@ def normalize_audio(raw: str) -> str:
     return "AAC"
 
 
-def fetch_internet_archive_rows(max_items: int = 85, max_rows: int = 420) -> list[dict[str, Any]]:
+def fetch_internet_archive_rows(max_items: int = 60, max_rows: int = 200) -> list[dict[str, Any]]:
     """Query public Internet Archive video collections and extract real video file metadata."""
     rows: list[dict[str, Any]] = []
     queries = [
@@ -111,7 +110,7 @@ def fetch_internet_archive_rows(max_items: int = 85, max_rows: int = 420) -> lis
                 params={
                     "q": q,
                     "fl[]": ["identifier", "title"],
-                    "rows": max_items // len(queries) + 10,
+                    "rows": max_items // len(queries) + 8,
                     "page": 1,
                     "output": "json",
                 },
@@ -138,7 +137,7 @@ def fetch_internet_archive_rows(max_items: int = 85, max_rows: int = 420) -> lis
             for f in payload.get("files", []):
                 name = str(f.get("name") or "")
                 ext = Path(name).suffix.lower().lstrip(".")
-                if ext not in {"mp4", "mkv", "webm", "avi", "mov", "ogv"}:
+                if ext not in {"mp4", "mkv", "webm", "avi", "mov"}:
                     continue
                 try:
                     size_bytes = int(f.get("size") or 0)
@@ -151,22 +150,23 @@ def fetch_internet_archive_rows(max_items: int = 85, max_rows: int = 420) -> lis
                 width = int(float(f.get("width") or 0))
                 height = int(float(f.get("height") or 0))
                 if width <= 0 or height <= 0:
-                    # Fallback common aspect 16:9 if height is hinted in format/name, else skip
                     if "1080" in name:
                         width, height = 1920, 1080
                     elif "720" in name:
                         width, height = 1280, 720
-                    elif "480" in name or "512kb" in name.lower():
+                    elif "480" in name:
                         width, height = 640, 480
                     else:
                         continue
 
                 fmt = str(f.get("format") or "")
                 vcodec = normalize_codec(fmt or ("vp9" if ext == "webm" else "h264"))
-                acodec = "Vorbis" if ext in {"webm", "ogv"} else "AAC"
+                if vcodec not in {"H.264", "HEVC", "VP9", "MPEG4", "AV1"}:
+                    continue
+                acodec = "Vorbis" if ext == "webm" else "AAC"
                 size_mb = round(size_bytes / (1024 * 1024), 3)
                 bitrate_kbps = round((size_bytes * 8) / (dur_sec * 1000), 2)
-                if bitrate_kbps < 40 or bitrate_kbps > 80_000:
+                if bitrate_kbps < 80 or bitrate_kbps > 60_000:
                     continue
 
                 rows.append(
@@ -226,7 +226,7 @@ def probe_file(path: Path) -> dict[str, Any]:
 
 
 def run_ffmpeg_sweep_and_samples() -> list[dict[str, Any]]:
-    """Run controlled ffmpeg encoding sweep on 4 procedural open clips and build 3-sec sample clips."""
+    """Run controlled ffmpeg encoding sweep across 720p, 1080p, and 2160p with matched perceptual CRF."""
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         print("[FFmpeg Sweep] ffmpeg/ffprobe not found in PATH; skipping sweep.")
         return []
@@ -249,12 +249,9 @@ def run_ffmpeg_sweep_and_samples() -> list[dict[str, Any]]:
         # Generate 3-second browser playback test clips in static/samples/
         sample_specs = [
             ("sample_h264.mp4", "libx264", ["-pix_fmt", "yuv420p", "-crf", "23"], "aac"),
-            ("sample_hevc.mp4", "libx265", ["-pix_fmt", "yuv420p", "-crf", "24", "-tag:v", "hvc1"], "aac"),
-            ("sample_vp9.webm", "libvpx-vp9", ["-crf", "30", "-b:v", "0"], "libopus"),
+            ("sample_hevc.mp4", "libx265", ["-pix_fmt", "yuv420p", "-crf", "26", "-tag:v", "hvc1"], "aac"),
+            ("sample_vp9.webm", "libvpx-vp9", ["-crf", "32", "-b:v", "0"], "libopus"),
         ]
-        if "libsvtav1" in encoders:
-            sample_specs.append(("sample_av1.mp4", "libsvtav1", ["-crf", "32", "-preset", "8"], "aac"))
-
         for fname, v_enc, v_args, a_enc in sample_specs:
             if v_enc not in encoders or a_enc not in encoders:
                 continue
@@ -270,37 +267,33 @@ def run_ffmpeg_sweep_and_samples() -> list[dict[str, Any]]:
             ]
             subprocess.run(cmd, check=False)
 
-        # Sweep matrix for ML training data
-        profiles: list[tuple[str, str, int, list[str], str, str, str]] = []
-        if "libx264" in encoders:
-            for res, scale in [("1080p", "1920:1080"), ("720p", "1280:720")]:
-                for crf in ("18", "23", "28"):
-                    profiles.append(("H.264", "libx264", 8, ["-pix_fmt", "yuv420p", "-crf", crf, "-preset", "veryfast"], "aac", "mp4", scale))
-                    if crf == "23" and "ac3" in encoders:
-                        profiles.append(("H.264", "libx264", 8, ["-pix_fmt", "yuv420p", "-crf", crf, "-preset", "veryfast"], "ac3", "mkv", scale))
-        if "libx265" in encoders:
-            for res, scale in [("1080p", "1920:1080"), ("720p", "1280:720")]:
-                for crf in ("20", "25", "30"):
-                    profiles.append(("HEVC", "libx265", 8, ["-pix_fmt", "yuv420p", "-crf", crf, "-preset", "fast"], "aac", "mp4", scale))
-                    profiles.append(("HEVC", "libx265", 10, ["-pix_fmt", "yuv420p10le", "-crf", crf, "-preset", "fast"], "flac" if "flac" in encoders else "aac", "mkv", scale))
-        if "libvpx-vp9" in encoders:
-            for res, scale in [("1080p", "1920:1080"), ("720p", "1280:720")]:
-                for crf in ("24", "32"):
-                    profiles.append(("VP9", "libvpx-vp9", 8, ["-crf", crf, "-b:v", "0", "-deadline", "realtime", "-cpu-used", "4"], "libopus", "webm", scale))
-        if "libsvtav1" in encoders:
-            for res, scale in [("1080p", "1920:1080"), ("720p", "1280:720")]:
-                for crf in ("26", "34"):
-                    profiles.append(("AV1", "libsvtav1", 10, ["-pix_fmt", "yuv420p10le", "-crf", crf, "-preset", "10"], "libopus" if "libopus" in encoders else "aac", "mkv", scale))
+        # Matched perceptual quality profiles so H.264 > HEVC/VP9 physically
+        resolutions = [("720p", "1280:720", 4), ("1080p", "1920:1080", 4), ("2160p", "3840:2160", 2)]
+        profiles: list[tuple[str, str, int, list[str], str, str, str, int]] = []
+
+        for res, scale, dur in resolutions:
+            if "libx264" in encoders:
+                for crf in ("18", "22", "26"):
+                    profiles.append(("H.264", "libx264", 8, ["-pix_fmt", "yuv420p", "-crf", crf, "-preset", "veryfast"], "aac", "mp4", scale, dur))
+                    if crf == "22" and "ac3" in encoders and res != "2160p":
+                        profiles.append(("H.264", "libx264", 8, ["-pix_fmt", "yuv420p", "-crf", crf, "-preset", "veryfast"], "ac3", "mkv", scale, dur))
+            if "libx265" in encoders:
+                for crf in ("23", "27", "31"):
+                    profiles.append(("HEVC", "libx265", 8, ["-pix_fmt", "yuv420p", "-crf", crf, "-preset", "fast"], "aac", "mp4", scale, dur))
+                    profiles.append(("HEVC", "libx265", 10, ["-pix_fmt", "yuv420p10le", "-crf", crf, "-preset", "fast"], "flac" if ("flac" in encoders and crf == "23") else "aac", "mkv", scale, dur))
+            if "libvpx-vp9" in encoders:
+                for crf in ("28", "34"):
+                    profiles.append(("VP9", "libvpx-vp9", 8, ["-crf", crf, "-b:v", "0", "-deadline", "realtime", "-cpu-used", "4"], "libopus", "webm", scale, dur))
 
         for src_name, ctype, lavfi_src in sources:
-            for idx, (v_label, v_enc, bdepth, v_args, a_enc, cont, scale) in enumerate(profiles):
+            for idx, (v_label, v_enc, bdepth, v_args, a_enc, cont, scale, dur) in enumerate(profiles):
                 if a_enc not in encoders:
                     continue
                 out_file = tmp / f"{src_name}_{idx}.{cont}"
                 cmd = [
                     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    "-f", "lavfi", "-i", f"{lavfi_src}:duration=5",
-                    "-f", "lavfi", "-i", "sine=frequency=520:duration=5",
+                    "-f", "lavfi", "-i", f"{lavfi_src}:duration={dur}",
+                    "-f", "lavfi", "-i", f"sine=frequency=520:duration={dur}",
                     "-vf", f"scale={scale}",
                     "-c:v", v_enc, *v_args,
                     "-c:a", a_enc,
@@ -315,7 +308,7 @@ def run_ffmpeg_sweep_and_samples() -> list[dict[str, Any]]:
                     v_stream = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
                     a_stream = next((s for s in info.get("streams", []) if s.get("codec_type") == "audio"), {})
                     size_bytes = int(fmt.get("size") or out_file.stat().st_size)
-                    dur_sec = float(fmt.get("duration") or 5.0)
+                    dur_sec = float(fmt.get("duration") or dur)
                     w = int(v_stream.get("width") or 1280)
                     h = int(v_stream.get("height") or 720)
                     bitrate_kbps = round((size_bytes * 8) / (dur_sec * 1000), 2)

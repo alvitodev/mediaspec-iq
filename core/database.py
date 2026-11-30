@@ -199,15 +199,17 @@ def init_db(db_path: Path | None = None) -> None:
                 ),
             )
 
-        count = cur.execute("SELECT COUNT(*) FROM media_benchmarks").fetchone()[0]
-        if count == 0 and config.BENCHMARKS_CSV.exists():
+        if config.BENCHMARKS_CSV.exists():
             df = pd.read_csv(config.BENCHMARKS_CSV)
-            cols = [
-                "title", "source_origin", "content_type", "duration_sec", "width", "height",
-                "resolution_label", "video_codec", "bit_depth", "audio_codec", "container",
-                "size_mb", "bitrate_kbps", "pca_x", "pca_y", "cluster_id", "cluster_label",
-            ]
-            df[cols].to_sql("media_benchmarks", conn, if_exists="append", index=False)
+            count = cur.execute("SELECT COUNT(*) FROM media_benchmarks").fetchone()[0]
+            if count != len(df):
+                cur.execute("DELETE FROM media_benchmarks")
+                cols = [
+                    "title", "source_origin", "content_type", "duration_sec", "width", "height",
+                    "resolution_label", "video_codec", "bit_depth", "audio_codec", "container",
+                    "size_mb", "bitrate_kbps", "pca_x", "pca_y", "cluster_id", "cluster_label",
+                ]
+                df[cols].to_sql("media_benchmarks", conn, if_exists="append", index=False)
 
         conn.commit()
     finally:
