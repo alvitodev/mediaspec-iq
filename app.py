@@ -38,44 +38,60 @@ def create_app() -> Flask:
     def history():
         return render_template("history.html", active_page="history")
 
+    @app.route("/favicon.ico")
+    def favicon():
+        return ("", 204)
+
     @app.route("/api/profiles", methods=["GET"])
     def api_profiles():
         return jsonify({"profiles": database.get_device_profiles()})
 
     @app.route("/api/speedtest", methods=["POST"])
     def api_speedtest():
-        """Run a genuine WAN speedtest against Cloudflare Edge (never localhost loopback)."""
-        try:
-            t_lat0 = time.perf_counter()
-            requests.get("https://speed.cloudflare.com/__down?bytes=0", timeout=8).raise_for_status()
-            latency_ms = (time.perf_counter() - t_lat0) * 1000.0
+        """Run a genuine WAN speedtest against public CDN endpoints with fallback (never localhost)."""
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) MediaSpecIQ/1.0"}
+        targets = [
+            ("Cloudflare Edge", "https://speed.cloudflare.com/__down?bytes=2000000", {}),
+            ("Hetzner CDN", "https://ash-speed.hetzner.com/100MB.bin", {"Range": "bytes=0-2097151"}),
+            ("OVH Proof", "https://proof.ovh.net/files/1Mb.dat", {}),
+        ]
+        for provider, url, extra_headers in targets:
+            try:
+                req_headers = {**headers, **extra_headers}
+                t_lat0 = time.perf_counter()
+                requests.head(url, headers=req_headers, timeout=6).raise_for_status()
+                latency_ms = (time.perf_counter() - t_lat0) * 1000.0
 
-            total_bytes = 0
-            t0 = time.perf_counter()
-            with requests.get("https://speed.cloudflare.com/__down?bytes=3000000", stream=True, timeout=20) as r:
-                r.raise_for_status()
-                for chunk in r.iter_content(chunk_size=65536):
-                    if chunk:
-                        total_bytes += len(chunk)
-            elapsed = max(0.01, time.perf_counter() - t0)
-            download_mbps = (total_bytes * 8.0) / (elapsed * 1_000_000.0)
-            return jsonify(
-                {
-                    "download_mbps": round(download_mbps, 2),
-                    "latency_ms": round(latency_ms, 1),
-                    "bytes": total_bytes,
-                    "provider": "Cloudflare Edge",
-                }
-            )
-        except Exception:
-            return (
-                jsonify(
+                total_bytes = 0
+                t0 = time.perf_counter()
+                with requests.get(url, headers=req_headers, stream=True, timeout=15) as r:
+                    r.raise_for_status()
+                    for chunk in r.iter_content(chunk_size=65536):
+                        if chunk:
+                            total_bytes += len(chunk)
+                elapsed = max(0.01, time.perf_counter() - t0)
+                if total_bytes < 100_000:
+                    continue
+                download_mbps = (total_bytes * 8.0) / (elapsed * 1_000_000.0)
+                return jsonify(
                     {
-                        "error": "Tidak terhubung ke server speedtest internet (Cloudflare Edge). Masukkan kecepatan koneksi secara manual."
+                        "download_mbps": round(download_mbps, 2),
+                        "latency_ms": round(latency_ms, 1),
+                        "bytes": total_bytes,
+                        "provider": provider,
                     }
-                ),
-                503,
-            )
+                )
+            except Exception:
+                continue
+
+        return (
+            jsonify(
+                {
+                    "error": "Tidak terhubung ke server speedtest internet (Cloudflare/Hetzner/OVH tidak terjangkau). Masukkan kecepatan koneksi secara manual."
+                }
+            ),
+            503,
+        )
 
     @app.route("/api/local-check", methods=["GET"])
     def api_local_check():
@@ -200,6 +216,13 @@ def create_app() -> Flask:
 
         results_sorted = sorted(results, key=lambda r: r["evaluation"]["compat_score"], reverse=True)
         top = results_sorted[0]
+        all_profiles = [compatibility.build_profile_from_browser_caps(browser_caps)] + database.get_device_profiles()
+        household_matrix = compatibility.evaluate_household_matrix(
+            top["spec"],
+            all_profiles,
+            bandwidth_mbps=bandwidth_mbps,
+            estimated_bitrate_kbps=top["ml"].get("predicted_bitrate_kbps"),
+        )
         database.save_audit(
             {
                 "input_mode": top["spec"].get("input_mode", mode),
@@ -221,7 +244,14 @@ def create_app() -> Flask:
             }
         )
 
-        return jsonify({"primary": top, "items": results_sorted, "is_batch": len(results_sorted) > 1})
+        return jsonify(
+            {
+                "primary": top,
+                "items": results_sorted,
+                "is_batch": len(results_sorted) > 1,
+                "household_matrix": household_matrix,
+            }
+        )
 
     @app.route("/api/predict-size", methods=["POST"])
     def api_predict_size():

@@ -737,6 +737,12 @@ input:disabled {
   }
 }
 
+@media (min-width: 768px) {
+  .grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Desktop Breakpoint (>= 1024px) — 3rd responsive state */
 @media (min-width: 1024px) {
   .nav-inner {

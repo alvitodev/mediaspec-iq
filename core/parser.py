@@ -416,9 +416,12 @@ def parse_ffprobe_json(raw_json: str, input_mode: str = "ffprobe") -> dict[str, 
     if dovi:
         dv_profile = dovi.get("dv_profile")
         bl_compat = dovi.get("dv_bl_signal_compatibility_id")
+        el_present = dovi.get("el_present_flag")
         dv_has_hdr10_fallback = (bl_compat == 1) or (color_transfer == "smpte2084")
         hdr = True
-        if dv_profile == 5 and not dv_has_hdr10_fallback:
+        if dv_profile == 7:
+            hdr_format = "Dolby Vision Profile 7 FEL (UHD Blu-ray Dual-Layer)" if el_present == 1 else "Dolby Vision Profile 7 (UHD Blu-ray)"
+        elif dv_profile == 5 and not dv_has_hdr10_fallback:
             hdr_format = "Dolby Vision Profile 5 (Tanpa Fallback HDR10)"
         elif dv_has_hdr10_fallback:
             hdr_format = f"Dolby Vision Profile {dv_profile or 8}.1 (HDR10 Fallback)"

@@ -275,6 +275,16 @@
         </div>
         <p id="ffmpeg-reason" style="margin:0 0 8px; font-size:13px; color:var(--text-muted);"></p>
         <pre id="ffmpeg-cmd-box" class="oled-box" style="margin:0;"></pre>
+
+        <div id="dual-audio-wrap" class="hidden" style="margin-top:12px;">
+          <div class="flex-between" style="margin-bottom:6px;">
+            <p class="field-label" style="margin:0;">Mode Audiophile (Pertahankan Audio Asli + Tambah Track AAC)</p>
+            <button type="button" id="copy-dual-audio-btn" class="btn-secondary">
+              {{ svg_icon('copy', 15) }}<span>Salin Dual-Audio</span>
+            </button>
+          </div>
+          <pre id="ffmpeg-dual-audio-box" class="oled-box" style="margin:0;"></pre>
+        </div>
       </div>
     </div>
 
@@ -292,6 +302,28 @@
         <p id="bandwidth-summary" style="margin:10px 0 0; font-size:13px; color:var(--text-muted);"></p>
       </div>
     </details>
+  </article>
+
+  <!-- Household Multi-Device Matrix -->
+  <article id="household-matrix-deck" class="deck hidden">
+    <div class="flex-between" style="margin-bottom:10px;">
+      <h2 style="margin:0; font-size:17px;">Matriks Kecocokan Seluruh Perangkat Rumah</h2>
+      <span class="page-subtitle" style="font-size:12px;">Ringkasan 1 pandangan untuk berkas utama di semua perangkat.</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Perangkat / Platform</th>
+            <th>Kategori</th>
+            <th>Status</th>
+            <th>Skor</th>
+            <th>Catatan Utama</th>
+          </tr>
+        </thead>
+        <tbody id="household-matrix-body"></tbody>
+      </table>
+    </div>
   </article>
 
   <!-- Batch Comparison Table (when probing a folder or multiple filenames) -->

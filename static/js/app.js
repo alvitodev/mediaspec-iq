@@ -47,7 +47,16 @@
       const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
       if (gl) {
         const dbg = gl.getExtension("WEBGL_debug_renderer_info");
-        if (dbg) gpuName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || gpuName;
+        if (dbg) {
+          const rawGpu = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "";
+          const cleaned = rawGpu
+            .replace(/^ANGLE\s*\([^,]+,\s*/i, "")
+            .replace(/\s*\(0x[0-9a-fA-F]+\).*$/, "")
+            .replace(/\s*Direct3D.*$/i, "")
+            .replace(/\)+$/, "")
+            .trim();
+          if (cleaned) gpuName = cleaned;
+        }
       }
     } catch (_) {}
 
@@ -92,7 +101,7 @@
     };
 
     const netText = measuredMbps ? `${measuredMbps.toFixed(2)} Mbps` : "Belum diuji";
-    deviceSummary.textContent = `Layar: ${window.screen.width}x${window.screen.height} | GPU: ${gpuName.slice(0, 42)} | Jaringan: ${netText}`;
+    deviceSummary.textContent = `Layar: ${window.screen.width}x${window.screen.height} | GPU: ${gpuName} | Jaringan: ${netText}`;
     if (compactBadge) compactBadge.textContent = `Jaringan: ${netText}`;
 
     const mkChip = (label, res) => {
@@ -329,6 +338,17 @@
     document.getElementById("player-tips-list").innerHTML = ev.player_tips.map((t) => `<li>${esc(t)}</li>`).join("");
     document.getElementById("ffmpeg-reason").textContent = ev.ffmpeg_reason;
     document.getElementById("ffmpeg-cmd-box").textContent = ev.ffmpeg_command;
+
+    const dualWrap = document.getElementById("dual-audio-wrap");
+    const dualBox = document.getElementById("ffmpeg-dual-audio-box");
+    if (dualWrap && dualBox) {
+      if (ev.ffmpeg_dual_audio_command) {
+        dualBox.textContent = ev.ffmpeg_dual_audio_command;
+        dualWrap.classList.remove("hidden");
+      } else {
+        dualWrap.classList.add("hidden");
+      }
+    }
   };
 
   // Run Analysis
@@ -378,6 +398,24 @@
         if (!resp.ok) throw new Error(data.error || "Terjadi kesalahan saat menganalisis.");
 
         renderItemDetail(data.primary);
+
+        const hhDeck = document.getElementById("household-matrix-deck");
+        const hhBody = document.getElementById("household-matrix-body");
+        if (hhDeck && hhBody && Array.isArray(data.household_matrix)) {
+          hhDeck.classList.remove("hidden");
+          hhBody.innerHTML = data.household_matrix
+            .map((row) => {
+              const rCls = row.verdict_code === "DIRECT_PLAY" ? "status-pass" : row.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
+              return `<tr>
+                <td>${esc(row.profile_name)}</td>
+                <td>${esc(row.category)}</td>
+                <td><span class="status-chip ${rCls}">${esc(row.verdict_label)}</span></td>
+                <td class="mono">${row.compat_score}</td>
+                <td>${esc(row.main_issue)}</td>
+              </tr>`;
+            })
+            .join("");
+        }
 
         const batchDeck = document.getElementById("batch-table-deck");
         const batchBody = document.getElementById("batch-table-body");
@@ -435,6 +473,18 @@
       const orig = copyBtn.innerHTML;
       copyBtn.textContent = "Tersalin";
       setTimeout(() => { copyBtn.innerHTML = orig; }, 1500);
+    });
+  }
+
+  const copyDualBtn = document.getElementById("copy-dual-audio-btn");
+  if (copyDualBtn) {
+    copyDualBtn.addEventListener("click", async () => {
+      const cmd = document.getElementById("ffmpeg-dual-audio-box")?.textContent || "";
+      if (!cmd) return;
+      await navigator.clipboard.writeText(cmd);
+      const orig = copyDualBtn.innerHTML;
+      copyDualBtn.textContent = "Tersalin";
+      setTimeout(() => { copyDualBtn.innerHTML = orig; }, 1500);
     });
   }
 
@@ -570,9 +620,26 @@
           type: "bar",
           data: {
             labels: [`Asal (${srcCodec})`, `Target (${dstCodec})`],
-            datasets: [{ label: "Total Storage (GB)", data: [Number(srcGB.toFixed(1)), Number(dstGB.toFixed(1))], backgroundColor: ["#52565C", "#C2410C"] }],
+            datasets: [
+              {
+                label: "Total Storage (GB)",
+                data: [Number(srcGB.toFixed(1)), Number(dstGB.toFixed(1))],
+                backgroundColor: ["#52565C", "#C2410C"],
+                maxBarThickness: 72,
+              },
+            ],
           },
-          options: { responsive: true, maintainAspectRatio: false },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                beginAtZero: true,
+                title: { display: true, text: "Storage (GB)" },
+              },
+            },
+          },
         });
         simRes.classList.remove("hidden");
       } catch (err) {
