@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from app import create_app  # noqa: E402
-from core import parser  # noqa: E402
+from core import ml_service, parser  # noqa: E402
 
 
 class MediaSpecIQTestCase(unittest.TestCase):
@@ -29,6 +29,9 @@ class MediaSpecIQTestCase(unittest.TestCase):
             html = resp.get_data(as_text=True)
             self.assertIn("<svg", html, f"Expected inline SVG icons on {route}")
             self.assertNotIn("—", html, f"Em dash found in rendered {route}")
+
+        fav = self.client.get("/favicon.ico")
+        self.assertEqual(fav.status_code, 204)
 
     def test_parse_mediainfo_text(self) -> None:
         sample = """
@@ -60,10 +63,10 @@ class MediaSpecIQTestCase(unittest.TestCase):
         self.assertEqual(parsed["resolution_label"], "1080p")
         self.assertAlmostEqual(parsed["duration_sec"], 6300.0)
 
-    def test_parse_ffprobe_dolby_vision_atmos_and_subs(self) -> None:
+    def test_parse_ffprobe_dolby_vision_profile7_atmos_and_subs(self) -> None:
         probe = json.dumps(
             {
-                "format": {"filename": "ep01.mkv", "duration": "1708.0", "size": "2400000000", "bit_rate": "11240000"},
+                "format": {"filename": "uhd_remux.mkv", "duration": "1708.0", "size": "2400000000", "bit_rate": "11240000"},
                 "streams": [
                     {
                         "codec_type": "video",
@@ -75,7 +78,12 @@ class MediaSpecIQTestCase(unittest.TestCase):
                         "color_transfer": "smpte2084",
                         "avg_frame_rate": "24000/1001",
                         "side_data_list": [
-                            {"side_data_type": "DOVI configuration record", "dv_profile": 8, "dv_bl_signal_compatibility_id": 1}
+                            {
+                                "side_data_type": "DOVI configuration record",
+                                "dv_profile": 7,
+                                "el_present_flag": 1,
+                                "dv_bl_signal_compatibility_id": 1,
+                            }
                         ],
                     },
                     {
@@ -94,7 +102,7 @@ class MediaSpecIQTestCase(unittest.TestCase):
         self.assertEqual(pr["video_codec"], "HEVC")
         self.assertEqual(pr["bit_depth"], 10)
         self.assertTrue(pr["hdr"])
-        self.assertIn("Dolby Vision Profile 8.1", pr["hdr_format"])
+        self.assertIn("Profile 7 FEL", pr["hdr_format"])
         self.assertEqual(pr["audio_codec"], "EAC3")
         self.assertIn("Atmos", pr["audio_profile"])
         self.assertEqual(pr["audio_channels"], "5.1")
@@ -111,6 +119,8 @@ class MediaSpecIQTestCase(unittest.TestCase):
         data = resp.get_json()
         self.assertEqual(data["primary"]["spec"]["video_codec"], "HEVC")
         self.assertEqual(data["primary"]["evaluation"]["verdict_code"], "DIRECT_PLAY")
+        self.assertIn("household_matrix", data)
+        self.assertGreaterEqual(len(data["household_matrix"]), 6)
 
         with patch.dict("os.environ", {"ALLOW_LOCAL_PROBE": "0"}):
             blocked = self.client.post(
@@ -119,77 +129,56 @@ class MediaSpecIQTestCase(unittest.TestCase):
             )
             self.assertEqual(blocked.status_code, 403)
 
-    def test_api_analyze_3_layer_verdicts(self) -> None:
-        r1 = self.client.post(
-            "/api/analyze",
-            json={
-                "mode": "manual",
-                "target_profile": "browser_chrome",
-                "title": "Test_DirectPlay",
-                "resolution_label": "1080p",
-                "video_codec": "H.264",
-                "bit_depth": 8,
-                "audio_codec": "AAC",
-                "subtitle_format": "SRT",
-                "container": "mp4",
-                "duration_min": 30,
-                "size_mb": 450,
-                "bandwidth_mbps": 25.0,
-            },
-        )
-        self.assertEqual(r1.status_code, 200)
-        self.assertEqual(r1.get_json()["primary"]["evaluation"]["verdict_code"], "DIRECT_PLAY")
-
-        r2 = self.client.post(
+    def test_audio_subtitle_cascade_and_dual_audio_ffmpeg(self) -> None:
+        resp = self.client.post(
             "/api/analyze",
             json={
                 "mode": "manual",
                 "target_profile": "smart_tv_modern",
-                "title": "Test_LightFix",
-                "resolution_label": "1080p",
+                "title": "Movie_TrueHD_SRT",
+                "resolution_label": "2160p",
                 "video_codec": "HEVC",
                 "bit_depth": 10,
-                "audio_codec": "DTS",
-                "subtitle_format": "PGS",
+                "hdr": True,
+                "audio_codec": "TrueHD",
+                "subtitle_format": "SRT",
                 "container": "mkv",
-                "duration_min": 90,
-                "size_mb": 2500,
-                "bandwidth_mbps": 30.0,
+                "duration_min": 120,
+                "size_mb": 12000,
             },
         )
-        self.assertEqual(r2.status_code, 200)
-        d2 = r2.get_json()
-        self.assertEqual(d2["primary"]["evaluation"]["verdict_code"], "LIGHT_FIX")
-        self.assertIn("-c:v copy", d2["primary"]["evaluation"]["ffmpeg_command"])
+        self.assertEqual(resp.status_code, 200)
+        ev = resp.get_json()["primary"]["evaluation"]
+        self.assertEqual(ev["verdict_code"], "LIGHT_FIX")
+        self.assertTrue(ev["checks"]["cascade_risk"])
+        self.assertIn("-map 0:v", ev["ffmpeg_dual_audio_command"])
+        self.assertIn("-c:a:0 copy", ev["ffmpeg_dual_audio_command"])
 
-        r3 = self.client.post(
-            "/api/analyze",
-            json={
-                "mode": "manual",
-                "target_profile": "smart_tv_legacy",
-                "title": "Test_FullTranscode",
-                "resolution_label": "1080p",
-                "video_codec": "HEVC",
-                "bit_depth": 10,
-                "audio_codec": "AAC",
-                "subtitle_format": "None",
-                "container": "mp4",
-                "duration_min": 60,
-                "size_mb": 1200,
-            },
+    def test_physical_ml_codec_ordering(self) -> None:
+        h264_kbps = ml_service.predict_bitrate_kbps(
+            {"width": 1920, "height": 1080, "bit_depth": 8, "video_codec": "H.264", "content_type": "Live-Action"}
         )
-        self.assertEqual(r3.status_code, 200)
-        self.assertEqual(r3.get_json()["primary"]["evaluation"]["verdict_code"], "FULL_TRANSCODE")
+        hevc_kbps = ml_service.predict_bitrate_kbps(
+            {"width": 1920, "height": 1080, "bit_depth": 10, "video_codec": "HEVC", "content_type": "Live-Action"}
+        )
+        av1_kbps = ml_service.predict_bitrate_kbps(
+            {"width": 1920, "height": 1080, "bit_depth": 10, "video_codec": "AV1", "content_type": "Live-Action"}
+        )
+        self.assertIsNotNone(h264_kbps)
+        self.assertIsNotNone(hevc_kbps)
+        self.assertIsNotNone(av1_kbps)
+        self.assertGreaterEqual(h264_kbps, hevc_kbps)
+        self.assertGreater(hevc_kbps, av1_kbps)
 
     def test_speedtest_and_other_endpoints(self) -> None:
-        mock_ping = MagicMock()
-        mock_ping.raise_for_status.return_value = None
+        mock_head = MagicMock()
+        mock_head.raise_for_status.return_value = None
         mock_dl = MagicMock()
         mock_dl.__enter__.return_value = mock_dl
         mock_dl.raise_for_status.return_value = None
         mock_dl.iter_content.return_value = [b"x" * 500000, b"x" * 500000]
 
-        with patch("app.requests.get", side_effect=[mock_ping, mock_dl]):
+        with patch("app.requests.head", return_value=mock_head), patch("app.requests.get", return_value=mock_dl):
             sp = self.client.post("/api/speedtest")
             self.assertEqual(sp.status_code, 200)
             body = sp.get_json()

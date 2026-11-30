@@ -52,26 +52,27 @@ See **[DESIGN.md](DESIGN.md)** for complete user flowcharts, system architecture
 
 1. **Guided 3-Step Flow + SVG Icon System:** Clear step-by-step workflow (*1. Media Source → 2. Target Device → 3. Diagnosis & Fixes*) with Light Chassis / Dark Rack themes and 3-state responsive reflow (Mobile, Tablet, Desktop).
 2. **Local File/Folder `ffprobe` Inspector & Multi-Input:**
-   - Probes single files or entire season folders directly with `ffprobe` (detecting **Dolby Vision Profile 5/8.1**, **HDR10**, **Dolby Digital Plus + Atmos**, audio channels, and all subtitle tracks).
+   - Probes single files or entire season folders directly with `ffprobe` (detecting **Dolby Vision Profile 5/7 FEL/8.1**, **HDR10**, **Dolby Digital Plus + Atmos**, audio channels, and all subtitle tracks).
    - Also supports **MediaInfo / `.nfo`** text reports, batch filenames (`guessit` & `anitopy`), `ffprobe` JSON, and manual specs.
-3. **Browser Auto-Scan + Real Cloudflare Speedtest + 3-Second Sample Clip Test:**
+3. **Browser Auto-Scan + Real Multi-CDN Speedtest + 3-Second Sample Clip Test:**
    - Scans `H.264`, `HEVC`, `VP9`, `AV1`, hardware acceleration, and `HDR` via `navigator.mediaCapabilities` & WebGL.
-   - **Real WAN Speedtest (`POST /api/speedtest`):** Measures latency and real download throughput against **Cloudflare Edge** (`speed.cloudflare.com`), never localhost loopback.
+   - **Real WAN Speedtest (`POST /api/speedtest`):** Measures latency and real download throughput with multi-CDN fallback (**Cloudflare Edge**, **Hetzner CDN**, **OVH Proof**), never localhost loopback.
    - **3-Second Playback Test:** Plays `H.264`, `HEVC`, and `VP9` test clips to measure real `droppedVideoFrames`.
-4. **3-Layer Verdict + Dual-Track Remediation:**
-   - Evaluates **Codec/HDR/Audio compatibility**, **Subtitle burn-in risk (`ASS`/`PGS`)**, and **Bandwidth headroom (1.35×)**.
+4. **3-Layer Verdict + Household Matrix + Dual-Track Remediation:**
+   - Evaluates **Codec/HDR/Audio/DV Profile 7 FEL compatibility**, **Audio+Subtitle cascade burn-in risk (`ASS`/`PGS`)**, and **Bandwidth headroom (1.35×)**.
+   - **Household Multi-Device Matrix:** Shows Direct Play / Remux / Transcode verdicts across all 7 device profiles at once.
    - **No-Conversion Path:** Suggests players (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, or external `.SRT` subtitles.
-   - **File-Fix Path:** Generates the lightest `ffmpeg` command (fast remux `-c copy`, audio-only `-c:v copy -c:a aac`, or subtitle stripping `-sn`).
-5. **ML Lab & Storage Simulator (Trained on 412 Real Samples):**
-   - **Regression (`RandomForestRegressor`):** **$R^2 = 0.8225$**, MAE = `253.84 kbps`, RMSE = `525.31 kbps` for cross-codec file-size estimation.
-   - **K-Means Clustering ($K=4$) + 2D PCA:** **Silhouette Score = `0.7473`** for encoding profile segmentation.
+   - **File-Fix Path:** Generates the lightest `ffmpeg` command (fast remux `-c copy` + `-tag:v hvc1`, audio-only `-c:v copy -c:a aac`, subtitle stripping `-sn`, and **non-destructive Dual-Audio** keeping the original lossless track plus a compatible `AAC` track).
+5. **ML Lab & Storage Simulator (Trained on 153 Unique Real Samples):**
+   - **Regression (`RandomForestRegressor`):** **$R^2 = 0.7782$**, MAE = `1030.91 kbps`, RMSE = `1871.63 kbps` for cross-codec file-size estimation with `source_origin` control.
+   - **K-Means Clustering ($K=4$) + 2D PCA:** **Silhouette Score = `0.5939`** for encoding profile segmentation.
 
 ---
 
-## Open Training Dataset (100% Legal — 412 Real Samples)
-The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) from two real sources:
-1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **364 real samples** of open/public-domain videos with actual duration, resolution, container, and file size.
-2. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **48 real samples** probed across `H.264`, `HEVC (8/10-bit)`, `VP9`, and `AAC`/`AC3`/`Opus`/`FLAC` audio.
+## Open Training Dataset (100% Legal — 153 Unique Real Samples)
+The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) and deduplicated to 153 unique samples from two real sources:
+1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **118 real samples** of open/public-domain videos with actual duration, resolution, container, and file size.
+2. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **35 real samples** probed across `H.264`, `HEVC (8/10-bit)`, `VP9`, and `AAC`/`AC3`/`Opus`/`FLAC` audio.
 
 *(The application never scrapes tracker websites.)*
 
@@ -101,9 +102,9 @@ ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
 ## Roadmap
 
 - [x] 5W+1H concept, research gap analysis, Figma UI, 3-layer flowcharts, and wireframes (`DESIGN.md`)
-- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py` — 412 real samples)
+- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py` — 153 unique real samples)
 - [x] SQLite schema (`device_profiles`, `audit_history`, `media_benchmarks`)
-- [x] Local/JSON `ffprobe` parser (Dolby Vision/HDR10/Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & 3-layer engine
-- [x] ML training (`RandomForestRegressor` $R^2 = 0.8225$ & `K-Means K=4` Silhouette $= 0.7473$)
+- [x] Local/JSON `ffprobe` parser (Dolby Vision Profile 5/7 FEL/8.1, HDR10, Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & 3-layer + Household Matrix engine
+- [x] ML training (`RandomForestRegressor` $R^2 = 0.7782$ & `K-Means K=4` Silhouette $= 0.5939$)
 - [x] Guided 3-step Flask UI with SVG icons, Browser Auto-Scan, real Cloudflare Speedtest, & 3-sec clip tester
 - [x] Automated test suite (`tests/test_app.py`) & production env guards (`ALLOW_LOCAL_PROBE`, `FLASK_DEBUG`)

@@ -52,26 +52,27 @@ Detail lengkap **Flowchart Alur Pengguna, Arsitektur Sistem, Skema Database, dan
 
 1. **Alur Terpandu 3 Langkah + Ikon SVG:** Antarmuka bertahap (*1. Masukkan Sumber Media → 2. Pilih Perangkat Tujuan → 3. Hasil Diagnosa & Solusi*) dengan mode terang (*Light Chassis*) & mode gelap (*Dark Rack*) yang responsif di desktop, tablet, dan mobile.
 2. **Inspeksi Berkas/Folder Lokal (`ffprobe`) & Multi-Input:**
-   - Membaca berkas tunggal maupun satu folder episode langsung lewat `ffprobe` (mendeteksi **Dolby Vision Profile 5/8.1**, **HDR10**, **Dolby Digital Plus + Atmos**, jumlah channel audio, dan seluruh track subtitle).
+   - Membaca berkas tunggal maupun satu folder episode langsung lewat `ffprobe` (mendeteksi **Dolby Vision Profile 5/7 FEL/8.1**, **HDR10**, **Dolby Digital Plus + Atmos**, jumlah channel audio, dan seluruh track subtitle).
    - Mendukung juga teks **MediaInfo / `.nfo`**, *batch* nama berkas (`guessit` & `anitopy`), JSON `ffprobe`, dan input manual.
-3. **Auto-Scan Browser + Speedtest Nyata (Cloudflare Edge) + Tes Klip 3 Detik:**
+3. **Auto-Scan Browser + Speedtest Nyata (Multi-CDN) + Tes Klip 3 Detik:**
    - Memindai dukungan `H.264`, `HEVC`, `VP9`, `AV1`, *Hardware Acceleration*, dan `HDR` otomatis via `navigator.mediaCapabilities` & WebGL.
-   - **Speedtest Nyata (`POST /api/speedtest`):** Mengukur latensi dan *download throughput* asli ke **Cloudflare Edge** (`speed.cloudflare.com`), bukan *loopback localhost*.
+   - **Speedtest Nyata (`POST /api/speedtest`):** Mengukur latensi dan *download throughput* asli dengan *fallback* multi-CDN (**Cloudflare Edge**, **Hetzner CDN**, **OVH Proof**), bukan *loopback localhost*.
    - **Tes Klip Sampel (3 detik):** Memutar klip `H.264`, `HEVC`, dan `VP9` langsung di browser untuk mengukur `droppedVideoFrames`.
-4. **Evaluasi 3 Lapis + Rekomendasi 2 Jalur:**
-   - Menilai kecocokan **Video/HDR/Audio Codec**, **Risiko Subtitle Burn-in (`ASS`/`PGS`)**, dan **Margin Aman Bandwidth (1.35×)**.
+4. **Evaluasi 3 Lapis + Matriks Rumah Tangga + Rekomendasi 2 Jalur:**
+   - Menilai kecocokan **Video/HDR/Audio/DV Profile 7 FEL**, **Risiko Cascade Audio+Subtitle (`ASS`/`PGS`)**, dan **Margin Aman Bandwidth (1.35×)**.
+   - **Household Multi-Device Matrix:** Menampilkan status *Direct Play* / *Remux* / *Transcode* di seluruh 7 profil perangkat secara bersamaan.
    - **Jalur Tanpa Konversi:** Rekomendasi *player* (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, atau pemakaian subtitle `.SRT`.
-   - **Jalur Perbaikan File:** Generator perintah `ffmpeg` paling ringan (*remux* `-c copy`, konversi audio `-c:v copy -c:a aac`, atau strip subtitle `-sn`).
-5. **Laboratorium ML & Simulator Storage (Dataset Nyata 412 Sampel):**
-   - **Regresi (`RandomForestRegressor`):** **$R^2 = 0.8225$**, MAE = `253.84 kbps`, RMSE = `525.31 kbps` untuk estimasi ukuran wajar lintas *codec*.
-   - **K-Means Clustering ($K=4$) + PCA 2D:** **Silhouette Score = `0.7473`** untuk pemetaan profil *encoding*.
+   - **Jalur Perbaikan File:** Generator perintah `ffmpeg` paling ringan (*remux* `-c copy` + `-tag:v hvc1`, konversi audio `-c:v copy -c:a aac`, strip subtitle `-sn`, serta **Dual-Audio non-destruktif** yang mempertahankan *track lossless* asli sambil menambah *track* `AAC` kompatibel).
+5. **Laboratorium ML & Simulator Storage (Dataset Nyata 153 Sampel Unik):**
+   - **Regresi (`RandomForestRegressor`):** **$R^2 = 0.7782$**, MAE = `1030.91 kbps`, RMSE = `1871.63 kbps` untuk estimasi ukuran wajar lintas *codec* dengan kontrol `source_origin`.
+   - **K-Means Clustering ($K=4$) + PCA 2D:** **Silhouette Score = `0.5939`** untuk pemetaan profil *encoding*.
 
 ---
 
-## Sumber Dataset Pelatihan (100% Legal — 412 Sampel Nyata)
-Dataset [data/media_dataset.csv](data/media_dataset.csv) dibangun secara terbuka oleh [scripts/build_dataset.py](scripts/build_dataset.py) dari dua sumber nyata:
-1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **364 sampel** video publik terbuka dengan durasi, resolusi, kontainer, dan ukuran berkas aktual.
-2. **Eksperimen *Encoding Sweep* Lokal (`ffmpeg` + `ffprobe`):** **48 sampel** hasil pengukuran langsung lintas `H.264`, `HEVC (8/10-bit)`, `VP9`, dan audio `AAC`/`AC3`/`Opus`/`FLAC`.
+## Sumber Dataset Pelatihan (100% Legal — 153 Sampel Unik Nyata)
+Dataset [data/media_dataset.csv](data/media_dataset.csv) dibangun secara terbuka oleh [scripts/build_dataset.py](scripts/build_dataset.py) dan disaring menjadi 153 sampel unik dari dua sumber nyata:
+1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **118 sampel** video publik terbuka dengan durasi, resolusi, kontainer, dan ukuran berkas aktual.
+2. **Eksperimen *Encoding Sweep* Lokal (`ffmpeg` + `ffprobe`):** **35 sampel** hasil pengukuran langsung lintas `H.264`, `HEVC (8/10-bit)`, `VP9`, dan audio `AAC`/`AC3`/`Opus`/`FLAC`.
 
 *(Aplikasi tidak pernah melakukan scraping ke situs tracker mana pun.)*
 
@@ -93,7 +94,7 @@ mediaspec-iq/
 ├── notebooks/
 │   └── train_models.ipynb        # Notebook pelatihan & evaluasi model ML (tereksekusi)
 ├── data/
-│   ├── media_dataset.csv         # 412 sampel metadata video legal
+│   ├── media_dataset.csv         # Dataset metadata video legal (153 sampel unik pasca-deduplikasi)
 │   └── clustered_benchmarks.csv  # Dataset dengan label kluster & koordinat PCA 2D
 ├── models/
 │   ├── size_estimator.pkl        # Model RandomForestRegressor terlatih
@@ -150,9 +151,9 @@ ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
 ## Roadmap Pengembangan
 
 - [x] Perumusan konsep 5W+1H, *research gap*, desain Figma, flowchart 3 lapis, & wireframe (`DESIGN.md`)
-- [x] Pipeline pengumpulan dataset legal multi-sumber (`scripts/build_dataset.py` — 412 sampel nyata)
+- [x] Pipeline pengumpulan dataset legal multi-sumber (`scripts/build_dataset.py` — 153 sampel unik nyata)
 - [x] Skema database SQLite (`device_profiles`, `audit_history`, `media_benchmarks`)
-- [x] Parser `ffprobe` lokal/JSON (Dolby Vision/HDR10/Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & evaluasi 3 lapis
-- [x] Pelatihan model ML (`RandomForestRegressor` $R^2 = 0.8225$ & `K-Means K=4` Silhouette $= 0.7473$)
+- [x] Parser `ffprobe` lokal/JSON (Dolby Vision Profile 5/7 FEL/8.1, HDR10, Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & evaluasi 3 lapis + Household Matrix
+- [x] Pelatihan model ML (`RandomForestRegressor` $R^2 = 0.7782$ & `K-Means K=4` Silhouette $= 0.5939$)
 - [x] Antarmuka Flask 3 langkah dengan ikon SVG, Browser Auto-Scan, Cloudflare Speedtest nyata, & uji klip 3 detik
 - [x] Pengujian otomatis (`tests/test_app.py`) & pengamanan mode produksi (`ALLOW_LOCAL_PROBE`, `FLASK_DEBUG`)
