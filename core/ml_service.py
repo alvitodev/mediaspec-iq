@@ -38,8 +38,9 @@ def predict_bitrate_kbps(spec: dict[str, Any]) -> float | None:
     h = int(spec.get("height") or 1080)
     megapixels = (w * h) / 1_000_000.0
     vcodec = str(spec.get("video_codec") or "H.264")
-    is_av1 = vcodec == "AV1"
-    query_codec = "HEVC" if is_av1 else vcodec
+    codec_dist = get_model_metrics().get("codec_distribution", {})
+    use_av1_fallback = vcodec == "AV1" and int(codec_dist.get("AV1", 0)) <= 0
+    query_codec = "HEVC" if use_av1_fallback else vcodec
 
     row = pd.DataFrame(
         [
@@ -54,8 +55,8 @@ def predict_bitrate_kbps(spec: dict[str, Any]) -> float | None:
     )
     pred_log = float(size_model.predict(row)[0])
     pred_kbps = float(np.expm1(pred_log))
-    if is_av1:
-        pred_kbps *= 0.82  # Documented ~18% AV1 efficiency gain over HEVC
+    if use_av1_fallback:
+        pred_kbps *= 0.82  # Fallback multiplier only when AV1 is absent from training data
     return round(pred_kbps, 2)
 
 
