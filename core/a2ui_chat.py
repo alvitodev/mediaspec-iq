@@ -20,17 +20,29 @@ MAX_HISTORY_TURNS = 2
 RATE_LIMIT_MAX = 12
 RATE_LIMIT_WINDOW_SEC = 60.0
 
+ALLOWED_NAV_ROUTES = {
+    "/": "Buka Cek Video",
+    "/benchmarks": "Buka Data & ML",
+    "/simulator": "Buka Simulator",
+    "/history": "Buka Riwayat",
+}
+
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
 SYSTEM_PROMPT = (
-    "Kamu adalah asisten singkat MediaSpec IQ (analisis video, codec, TV/Plex/Jellyfin, subtitle, dan ffmpeg). "
-    "Jawab singkat, jelas, dan pakai bahasa Indonesia sehari-hari tanpa jargon berlebihan. "
-    "Kembalikan HANYA JSON valid dengan skema persis ini: "
-    '{"title":"Judul singkat maks 7 kata",'
+    "Kamu adalah asisten MediaSpec IQ. Aplikasi ini punya 4 halaman: "
+    "(1) / (Cek Video: cek file lokal ffprobe, MediaInfo/.nfo, nama file, ffprobe JSON, atau isi sendiri; pilih perangkat; cek kecocokan & perintah ffmpeg), "
+    "(2) /benchmarks (Data & ML: grafik kluster video, sebaran format, dan kalkulator ukuran lintas format), "
+    "(3) /simulator (Simulator: hitung hemat ruang penyimpanan saat migrasi codec), "
+    "(4) /history (Riwayat: cek ffmpeg/ffprobe lokal dan hapus riwayat). "
+    "Jawab singkat, aktif, pakai bahasa Indonesia sederhana (gaya STE100: kalimat pendek, satu ide per kalimat). "
+    "Kembalikan HANYA JSON valid dengan skema: "
+    '{"title":"Judul maks 7 kata",'
     '"badge":{"label":"Info|Saran|Solusi","tone":"neutral|pass|warn"},'
     '"summary":"Jawaban inti 1-2 kalimat singkat",'
     '"bullets":["maksimal 3 poin singkat"],'
-    '"code":"perintah ffmpeg singkat jika relevan atau string kosong",'
+    '"code":"perintah ffmpeg singkat atau string kosong",'
+    '"nav":{"label":"Buka halaman terkait","url":"/|/benchmarks|/simulator|/history"} atau null,'
     '"followups":["maksimal 2 pertanyaan lanjutan singkat"]}. '
     "Jangan gunakan em dash."
 )
@@ -60,6 +72,14 @@ def _sanitize_structured(raw: dict[str, Any]) -> dict[str, Any]:
     bullets = [str(b).replace("—", "-")[:160] for b in bullets_in[:3] if str(b).strip()]
 
     code = str(raw.get("code") or "").strip()[:320]
+    nav_raw = raw.get("nav") if isinstance(raw.get("nav"), dict) else None
+    nav_clean = None
+    if nav_raw:
+        nav_url = str(nav_raw.get("url") or "").strip()
+        if nav_url in ALLOWED_NAV_ROUTES:
+            nav_label = str(nav_raw.get("label") or ALLOWED_NAV_ROUTES[nav_url]).replace("—", "-")[:36]
+            nav_clean = {"label": nav_label, "url": nav_url}
+
     followups_in = raw.get("followups") if isinstance(raw.get("followups"), list) else []
     followups = [str(f).replace("—", "-")[:80] for f in followups_in[:2] if str(f).strip()]
 
@@ -69,6 +89,7 @@ def _sanitize_structured(raw: dict[str, Any]) -> dict[str, Any]:
         "summary": summary,
         "bullets": bullets,
         "code": code,
+        "nav": nav_clean,
         "followups": followups,
     }
 
@@ -94,8 +115,21 @@ def compile_to_a2ui_messages(surface_id: str, structured: dict[str, Any]) -> lis
         col_children.append("code-cmd")
         components.append({"id": "code-cmd", "component": {"CodeBlock": {"code": clean["code"], "language": "bash"}}})
 
-    if clean["followups"]:
+    if clean["followups"] or clean["nav"]:
         btn_ids: list[str] = []
+        if clean["nav"]:
+            btn_ids.append("btn-nav-0")
+            components.append(
+                {
+                    "id": "btn-nav-0",
+                    "component": {
+                        "ActionButton": {
+                            "label": clean["nav"]["label"],
+                            "action": {"name": "navigate", "url": clean["nav"]["url"]},
+                        }
+                    },
+                }
+            )
         for idx, fq in enumerate(clean["followups"]):
             fid = f"btn-follow-{idx}"
             btn_ids.append(fid)
@@ -142,7 +176,9 @@ def _extract_json_payload(text: str) -> dict[str, Any]:
     return parsed
 
 
-def _call_gemini(question: str, context_text: str, history: list[dict[str, str]]) -> tuple[dict[str, Any], dict[str, int], str]:
+def _call_gemini(
+    question: str, context_text: str, page: str, history: list[dict[str, str]]
+) -> tuple[dict[str, Any], dict[str, int], str]:
     config.load_env()
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GEMINI_MODEL", config.GEMINI_MODEL).strip() or "gemini-3.5-flash-lite"
@@ -158,9 +194,12 @@ def _call_gemini(question: str, context_text: str, history: list[dict[str, str]]
         if a_hist:
             contents.append({"role": "model", "parts": [{"text": a_hist}]})
 
-    user_prompt = question
+    prefix_parts = []
+    if page:
+        prefix_parts.append(f"Halaman aktif: {page[:30]}")
     if context_text:
-        user_prompt = f"Konteks video aktif: {context_text[:260]}\nPertanyaan: {question}"
+        prefix_parts.append(f"Konteks: {context_text[:240]}")
+    user_prompt = ("\n".join(prefix_parts) + f"\nPertanyaan: {question}") if prefix_parts else question
     contents.append({"role": "user", "parts": [{"text": user_prompt}]})
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
@@ -227,11 +266,12 @@ def handle_chat_request(payload: dict[str, Any], client_ip: str = "local") -> tu
         )
         return {"surface_id": surface_id, "messages": msg, "model": "rate-limit", "usage": {"prompt_tokens": 0, "output_tokens": 0}, "summary_text": ""}, 429
 
+    page = str(payload.get("page") or "analyzer").strip()
     context_text = str(payload.get("context") or "").strip()
     history = payload.get("history") if isinstance(payload.get("history"), list) else []
 
     try:
-        structured, usage, model = _call_gemini(question, context_text, history)
+        structured, usage, model = _call_gemini(question, context_text, page, history)
         clean = _sanitize_structured(structured)
         messages = compile_to_a2ui_messages(surface_id, clean)
         return {

@@ -4,12 +4,12 @@
 
 {% block content %}
 <section class="page-header">
-  <h1>Riwayat Pengecekan &amp; Cek Sistem Lokal</h1>
-  <p class="page-subtitle">Pantau apakah ffmpeg/ffprobe sudah terpasang di komputermu dan lihat riwayat pengecekan video sebelumnya.</p>
+  <h1>Riwayat &amp; Sistem Lokal</h1>
+  <p class="page-subtitle">Periksa ketersediaan ffmpeg dan kelola hasil cek tersimpan.</p>
 </section>
 
 <section class="deck" aria-label="Pemeriksaan Lingkungan Lokal">
-  <p class="field-label">Pemeriksaan komputer lokal</p>
+  <p class="field-label">Status komputer lokal</p>
   <div id="local-check-chips" class="chip-row" aria-live="polite">
     <span class="status-chip status-warn">Memeriksa sistem lokal...</span>
   </div>
@@ -17,19 +17,19 @@
 
 <section class="deck">
   <div class="flex-between" style="margin-bottom:14px;">
-    <h2 style="margin:0; font-size:18px;">Riwayat Pengecekan Tersimpan</h2>
+    <h2 style="margin:0; font-size:18px;">Riwayat tersimpan</h2>
     <div class="flex-row">
       <div>
-        <label for="history-filter" class="field-label" style="margin:0 0 4px;">Filter Status</label>
+        <label for="history-filter" class="field-label" style="margin:0 0 4px;">Status</label>
         <select id="history-filter" class="select-input" style="min-width:190px;">
-          <option value="ALL">Semua Status</option>
+          <option value="ALL">Semua status</option>
           <option value="DIRECT_PLAY">Langsung Lancar Diputar</option>
           <option value="LIGHT_FIX">Perlu Penyesuaian Ringan</option>
           <option value="FULL_TRANSCODE">Tidak Cocok / Berisiko Macet</option>
         </select>
       </div>
       <div>
-        <label for="history-search" class="field-label" style="margin:0 0 4px;">Cari Judul / Codec</label>
+        <label for="history-search" class="field-label" style="margin:0 0 4px;">Cari</label>
         <input type="text" id="history-search" class="text-input" placeholder="Ketik kata kunci...">
       </div>
     </div>

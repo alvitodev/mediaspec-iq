@@ -220,6 +220,7 @@ class MediaSpecIQTestCase(unittest.TestCase):
                                         "summary": "MKV dan MP4 hanyalah wadah pembungkus video dan suara.",
                                         "bullets": ["MP4 paling luas didukung TV lama.", "MKV cocok untuk banyak subtitle."],
                                         "code": 'ffmpeg -i "in.mkv" -c copy "out.mp4"',
+                                        "nav": {"label": "Buka Simulator", "url": "/simulator"},
                                         "followups": ["Apakah remux merusak gambar?"],
                                     }
                                 )
@@ -234,18 +235,22 @@ class MediaSpecIQTestCase(unittest.TestCase):
         with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key-123"}), patch(
             "core.a2ui_chat.requests.post", return_value=fake_gemini_resp
         ) as mock_post:
-            res = self.client.post("/api/chat-a2ui", json={"question": "x" * 350})
+            res = self.client.post("/api/chat-a2ui", json={"question": "x" * 350, "page": "simulator"})
             self.assertEqual(res.status_code, 200)
             body = res.get_json()
             self.assertIn("messages", body)
             self.assertEqual(len(body["messages"]), 2)
             self.assertIn("surfaceUpdate", body["messages"][0])
             self.assertIn("beginRendering", body["messages"][1])
+            comp_types = set()
             for comp in body["messages"][0]["surfaceUpdate"]["components"]:
                 for ctype in comp["component"]:
+                    comp_types.add(ctype)
                     self.assertIn(ctype, a2ui_chat.A2UI_CATALOG)
+            self.assertIn("ActionButton", comp_types)
             sent_text = mock_post.call_args.kwargs["json"]["contents"][-1]["parts"][0]["text"]
-            self.assertLessEqual(len(sent_text), a2ui_chat.MAX_QUESTION_CHARS)
+            self.assertIn("Halaman aktif: simulator", sent_text)
+            self.assertIn("x" * a2ui_chat.MAX_QUESTION_CHARS, sent_text)
 
         # Missing API key should fall back gracefully to valid A2UI offline card (200)
         with patch.dict("os.environ", {"GEMINI_API_KEY": ""}, clear=False), patch("core.a2ui_chat.config.load_env"):

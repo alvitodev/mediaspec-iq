@@ -4,21 +4,21 @@
 
 {% block content %}
 <section class="page-header">
-  <h1>Data Latih &amp; Evaluasi Machine Learning</h1>
-  <p class="page-subtitle">Ringkasan data pelatihan dari Internet Archive dan pengukuran lokal ffmpeg/ffprobe, beserta akurasi model prediksi ukuran dan pengelompokan video.</p>
+  <h1>Data &amp; Machine Learning</h1>
+  <p class="page-subtitle">Ringkasan data latih dan kalkulator perkiraan ukuran lintas format.</p>
 </section>
 
 <section class="grid-3" aria-label="Metrik Evaluasi Model">
   <article class="deck">
-    <p class="kpi-label">Total Data Latih</p>
+    <p class="kpi-label">Total data latih</p>
     <p class="kpi-value">{{ metrics.get('total_samples', 0) }}</p>
   </article>
   <article class="deck">
-    <p class="kpi-label">Skor R2 Regresi ({{ metrics.get('best_model_name', 'N/A') }})</p>
+    <p class="kpi-label">Skor R2 regresi ({{ metrics.get('best_model_name', 'N/A') }})</p>
     <p class="kpi-value">{{ metrics.get('r2_score', 'N/A') }}</p>
   </article>
   <article class="deck">
-    <p class="kpi-label">Silhouette Score K-Means (K=4)</p>
+    <p class="kpi-label">Skor Silhouette (K=4)</p>
     <p class="kpi-value">{{ metrics.get('best_silhouette_k4', 'N/A') }}</p>
   </article>
 </section>
@@ -34,13 +34,13 @@
 
 <section id="benchmarks-charts" class="grid-2 hidden">
   <article class="deck">
-    <h2 style="margin:0 0 10px; font-size:16px;">Pengelompokan Profil Video di Data Latih (PCA 2D K-Means)</h2>
+    <h2 style="margin:0 0 10px; font-size:16px;">Kelompok profil video (PCA 2D)</h2>
     <div class="chart-box">
       <canvas id="pca-cluster-chart"></canvas>
     </div>
   </article>
   <article class="deck">
-    <h2 style="margin:0 0 10px; font-size:16px;">Sebaran Format Video pada Data Latih</h2>
+    <h2 style="margin:0 0 10px; font-size:16px;">Sebaran format video</h2>
     <div class="chart-box">
       <canvas id="codec-dist-chart"></canvas>
     </div>
@@ -48,7 +48,7 @@
 </section>
 
 <section class="deck" aria-label="Kalkulator Perkiraan Ukuran Lintas Format">
-  <h2 style="margin:0 0 12px; font-size:18px;">Kalkulator Perkiraan Ukuran File Lintas Format (Regresi)</h2>
+  <h2 style="margin:0 0 12px; font-size:18px;">Hitung perkiraan ukuran</h2>
   <div class="grid-4">
     <div>
       <label for="est-dur" class="field-label">Durasi (menit)</label>

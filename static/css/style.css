@@ -1,50 +1,50 @@
 :root,
 [data-theme="light"] {
-  --bg-canvas: #E8E6E1;
-  --bg-deck: #F5F4F0;
-  --bg-well: #DFDDD6;
-  --bg-oled: #16191D;
-  --border-bevel: #C7C3B9;
+  --bg-canvas: #F8FAFC;
+  --bg-deck: #FFFFFF;
+  --bg-well: #F1F5F9;
+  --bg-oled: #0F172A;
+  --border-bevel: #E2E8F0;
   --border-top-highlight: #FFFFFF;
-  --text-primary: #1C1E21;
-  --text-muted: #4A4F55;
-  --text-oled: #EDF0F2;
-  --accent: #C2410C;
-  --accent-hover: #A83609;
+  --text-primary: #0F172A;
+  --text-muted: #475569;
+  --text-oled: #F8FAFC;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
   --on-accent: #FFFFFF;
-  --accent-shadow: #7A2706;
-  --pass-bg: #DCFCE7;
-  --pass-text: #166534;
-  --warn-bg: #FEF3C7;
+  --accent-shadow: #1E40AF;
+  --pass-bg: #ECFDF5;
+  --pass-text: #065F46;
+  --warn-bg: #FFFBEB;
   --warn-text: #92400E;
-  --fail-bg: #FEE2E2;
+  --fail-bg: #FEF2F2;
   --fail-text: #991B1B;
-  --focus-ring: #C2410C;
-  --deck-shadow: 0 2px 0 rgba(28, 30, 33, 0.08);
+  --focus-ring: #2563EB;
+  --deck-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #141619;
-  --bg-deck: #1E2126;
-  --bg-well: #101215;
-  --bg-oled: #0B0D10;
-  --border-bevel: #2E333B;
-  --border-top-highlight: #31363F;
-  --text-primary: #ECEEF0;
-  --text-muted: #A1A7B0;
-  --text-oled: #EDF0F2;
-  --accent: #C2410C;
-  --accent-hover: #D94E14;
+  --bg-canvas: #09090B;
+  --bg-deck: #111114;
+  --bg-well: #18181B;
+  --bg-oled: #050507;
+  --border-bevel: #27272A;
+  --border-top-highlight: #1E1E22;
+  --text-primary: #F8FAFC;
+  --text-muted: #A1A1AA;
+  --text-oled: #F8FAFC;
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
   --on-accent: #FFFFFF;
-  --accent-shadow: #6A2104;
-  --pass-bg: #143022;
-  --pass-text: #86EFAC;
-  --warn-bg: #332510;
+  --accent-shadow: #1D4ED8;
+  --pass-bg: #052E16;
+  --pass-text: #6EE7B7;
+  --warn-bg: #451A03;
   --warn-text: #FCD34D;
-  --fail-bg: #3A1717;
+  --fail-bg: #450A0A;
   --fail-text: #FCA5A5;
-  --focus-ring: #F97316;
-  --deck-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  --focus-ring: #60A5FA;
+  --deck-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 *,
@@ -59,7 +59,7 @@ body {
   padding: 0;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.5;
   overflow-x: hidden;
 }
@@ -72,7 +72,7 @@ body {
 }
 
 .mono {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 h1,
@@ -165,12 +165,12 @@ input:disabled {
 .chassis-mark {
   background-color: var(--bg-oled);
   color: var(--text-oled);
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "DM Sans", sans-serif;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   padding: 5px 9px;
-  border-radius: 4px;
-  letter-spacing: 0.04em;
+  border-radius: 6px;
+  letter-spacing: 0.03em;
 }
 
 .brand-name {
@@ -269,10 +269,10 @@ input:disabled {
 .step-num {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
-  background-color: var(--bg-oled);
-  color: var(--text-oled);
-  font-family: "IBM Plex Mono", monospace;
+  border-radius: 8px;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-family: "DM Sans", sans-serif;
   font-size: 13px;
   font-weight: 700;
   display: inline-flex;
@@ -300,14 +300,14 @@ input:disabled {
   border: 1px solid var(--border-bevel);
   border-radius: 8px;
   padding: 12px 14px;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "DM Sans", sans-serif;
   font-size: 13px;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-/* Tactile Keycap Buttons */
+/* Clean Interactive Buttons */
 .btn-primary,
 .btn-secondary {
   font-family: inherit;
@@ -326,8 +326,8 @@ input:disabled {
   background-color: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-  border: 1px solid var(--accent-shadow);
-  box-shadow: 0 2px 0 var(--accent-shadow);
+  border: 1px solid var(--accent);
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -336,7 +336,6 @@ input:disabled {
 
 .btn-primary:active:not(:disabled) {
   transform: scale(0.97);
-  box-shadow: 0 1px 0 var(--accent-shadow);
 }
 
 .btn-secondary {
@@ -460,7 +459,7 @@ input:disabled {
 }
 
 .status-chip {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "DM Sans", sans-serif;
   font-size: 12px;
   font-weight: 600;
   padding: 4px 10px;
@@ -740,7 +739,7 @@ input:disabled {
 }
 
 .kpi-value {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "DM Sans", sans-serif;
   font-size: clamp(20px, 2.5vw, 24px);
   font-weight: 700;
   margin: 0;
@@ -1054,8 +1053,8 @@ input:disabled {
   border-radius: 6px;
   background-color: var(--bg-oled);
   color: var(--text-oled);
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11.5px;
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1097,7 +1096,7 @@ input:disabled {
   border-radius: 6px;
   background-color: var(--bg-oled);
   color: var(--text-oled);
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "DM Sans", sans-serif;
   font-size: 11px;
 }
 

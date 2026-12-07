@@ -520,7 +520,7 @@
           if (!groups[lbl]) groups[lbl] = [];
           groups[lbl].push({ x: r.pca_x, y: r.pca_y });
         }
-        const palette = ["#C2410C", "#1D4ED8", "#15803D", "#7E22CE"];
+        const palette = ["#2563EB", "#059669", "#D97706", "#64748B"];
         const datasets = Object.entries(groups).map(([lbl, pts], i) => ({
           label: lbl,
           data: pts,
@@ -538,7 +538,7 @@
           type: "bar",
           data: {
             labels: Object.keys(dist),
-            datasets: [{ label: "Jumlah Sampel", data: Object.values(dist), backgroundColor: "#C2410C" }],
+            datasets: [{ label: "Jumlah Sampel", data: Object.values(dist), backgroundColor: "#2563EB" }],
           },
           options: { responsive: true, maintainAspectRatio: false },
         });
@@ -638,7 +638,7 @@
               {
                 label: "Ukuran Total (GB)",
                 data: [Number(srcGB.toFixed(1)), Number(dstGB.toFixed(1))],
-                backgroundColor: ["#52565C", "#C2410C"],
+                backgroundColor: ["#64748B", "#2563EB"],
                 maxBarThickness: 72,
               },
             ],
@@ -855,7 +855,12 @@
         btn.className = "a2ui-action-btn";
         btn.textContent = comp.ActionButton.label || "Tanya lagi";
         btn.addEventListener("click", () => {
-          const prompt = comp.ActionButton.action?.prompt || comp.ActionButton.label;
+          const act = comp.ActionButton.action || {};
+          if (act.name === "navigate" && typeof act.url === "string" && act.url.startsWith("/")) {
+            window.location.href = act.url;
+            return;
+          }
+          const prompt = act.prompt || comp.ActionButton.label;
           if (prompt && onAction) onAction(prompt);
         });
         return btn;
@@ -878,6 +883,31 @@
   };
 
   if (chatToggle && chatPanel && chatForm && chatInput && chatMessages) {
+    const activePage = document.body.dataset.activePage || "analyzer";
+    const starterByPage = {
+      analyzer: [
+        "Cara pakai halaman Cek Video?",
+        "Kenapa TV gagal putar MKV?",
+        "Jelaskan hasil cek videoku",
+      ],
+      benchmarks: [
+        "Cara baca grafik Data & ML?",
+        "Apa arti skor R2 dan Silhouette?",
+        "Cara pakai kalkulator ukuran?",
+      ],
+      simulator: [
+        "Cara pakai Simulator?",
+        "Lebih hemat HEVC atau AV1?",
+        "Apakah aman untuk TV lama?",
+      ],
+      history: [
+        "Cara pasang ffmpeg di Windows?",
+        "Apa guna cek sistem lokal?",
+        "Cara hapus riwayat tersimpan?",
+      ],
+    };
+
+    const starterRow = document.getElementById("a2ui-starter-row");
     const chatHistory = [];
     const setDrawerOpen = (open) => {
       chatPanel.classList.toggle("hidden", !open);
@@ -894,6 +924,22 @@
     chatInput.addEventListener("input", () => {
       if (chatCounter) chatCounter.textContent = `${chatInput.value.length}/280`;
     });
+
+    const getPageContext = () => {
+      if (window.__lastAnalysisContext) return window.__lastAnalysisContext;
+      if (activePage === "simulator") {
+        const dst = document.getElementById("sim-dst-gb")?.textContent || "";
+        const src = document.getElementById("sim-src-gb")?.textContent || "";
+        return src && dst && src !== "0 GB" ? `Simulasi: ${src} -> ${dst}.` : "Pengguna berada di Simulator Penyimpanan.";
+      }
+      if (activePage === "benchmarks") {
+        return "Pengguna berada di halaman Data & ML (399 sampel, GradientBoosting, K-Means K=4).";
+      }
+      if (activePage === "history") {
+        return "Pengguna berada di halaman Riwayat & Sistem Lokal.";
+      }
+      return "";
+    };
 
     const sendChatQuestion = async (qText) => {
       const q = (qText || "").trim();
@@ -923,7 +969,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             question: q,
-            context: window.__lastAnalysisContext || "",
+            page: activePage,
+            context: getPageContext(),
             history: chatHistory.slice(-2),
           }),
         });
@@ -947,15 +994,21 @@
       }
     };
 
+    if (starterRow) {
+      const prompts = starterByPage[activePage] || starterByPage.analyzer;
+      prompts.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "a2ui-action-btn a2ui-starter-btn";
+        b.textContent = p;
+        b.addEventListener("click", () => sendChatQuestion(p));
+        starterRow.appendChild(b);
+      });
+    }
+
     chatForm.addEventListener("submit", (e) => {
       e.preventDefault();
       sendChatQuestion(chatInput.value);
-    });
-
-    document.querySelectorAll(".a2ui-starter-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        sendChatQuestion(btn.getAttribute("data-q") || btn.textContent);
-      });
     });
   }
 })();

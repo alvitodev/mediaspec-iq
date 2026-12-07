@@ -5,15 +5,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}MediaSpec IQ{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316191D'/%3E%3Crect x='5' y='9' width='22' height='14' rx='2' fill='none' stroke='%23EDF0F2' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23C2410C'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F172A'/%3E%3Crect x='5' y='9' width='22' height='14' rx='2' fill='none' stroke='%23F8FAFC' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%232563EB'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </head>
-<body>
+<body data-active-page="{{ active_page|default('analyzer') }}">
   <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
 
   <header class="top-nav">
@@ -58,7 +58,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p>MediaSpec IQ. Data pelatihan berasal dari arsip video publik Internet Archive, Wikimedia Commons, dan pengukuran lokal ffmpeg/ffprobe.</p>
+      <p>MediaSpec IQ. Sumber data: Internet Archive, Wikimedia Commons, dan pengukuran lokal ffmpeg.</p>
     </div>
   </footer>
 
@@ -70,8 +70,8 @@
   <aside id="a2ui-chat-panel" class="a2ui-drawer hidden" aria-label="Asisten Tanya Cepat MediaSpec A2UI">
     <div class="a2ui-drawer-head">
       <div>
-        <h2 class="a2ui-drawer-title">Asisten MediaSpec (A2UI)</h2>
-        <p class="a2ui-drawer-sub">Gemini 3.5 Flash Lite (hemat token)</p>
+        <h2 class="a2ui-drawer-title">Asisten MediaSpec</h2>
+        <p class="a2ui-drawer-sub">Panduan fitur dan format video (A2UI)</p>
       </div>
       <button type="button" id="a2ui-chat-close" class="a2ui-close-btn" aria-label="Tutup asisten">&times;</button>
     </div>
@@ -80,15 +80,11 @@
       <div class="a2ui-card">
         <div class="a2ui-col">
           <div class="a2ui-row">
-            <h3 class="a2ui-title">Tanya seputar video atau hasil cek</h3>
+            <h3 class="a2ui-title">Butuh bantuan di halaman ini?</h3>
             <span class="status-chip status-neutral">Siap</span>
           </div>
-          <p class="a2ui-body">Jawaban langsung dirender sebagai kartu A2UI ringkas. Pilih contoh cepat di bawah atau ketik pertanyaanmu sendiri.</p>
-          <div class="a2ui-row">
-            <button type="button" class="a2ui-action-btn a2ui-starter-btn" data-q="Kenapa TV gagal putar MKV?">Kenapa TV gagal putar MKV?</button>
-            <button type="button" class="a2ui-action-btn a2ui-starter-btn" data-q="Apa bedanya H.264 dan HEVC?">Bedanya H.264 vs HEVC?</button>
-            <button type="button" class="a2ui-action-btn a2ui-starter-btn" data-q="Jelaskan hasil cek videoku dengan singkat">Jelaskan hasil cek videoku</button>
-          </div>
+          <p class="a2ui-body">Pilih pertanyaan di bawah atau tulis pertanyaanmu. Jawaban tampil sebagai kartu A2UI singkat.</p>
+          <div id="a2ui-starter-row" class="a2ui-row"></div>
         </div>
       </div>
     </div>
@@ -96,11 +92,11 @@
     <form id="a2ui-chat-form" class="a2ui-form">
       <label for="a2ui-chat-input" class="sr-only">Pertanyaan singkat</label>
       <div class="a2ui-input-row">
-        <input type="text" id="a2ui-chat-input" class="text-input" maxlength="280" placeholder="Tanya singkat (maks 280 karakter)..." autocomplete="off">
+        <input type="text" id="a2ui-chat-input" class="text-input" maxlength="280" placeholder="Tulis pertanyaan singkat..." autocomplete="off">
         <button type="submit" id="a2ui-chat-send" class="btn-primary">Kirim</button>
       </div>
       <div class="a2ui-char-meta">
-        <span>Konteks video terakhir otomatis ikut jika ada</span>
+        <span>Konteks halaman aktif ikut terbaca otomatis</span>
         <span id="a2ui-char-count" class="mono">0/280</span>
       </div>
     </form>
