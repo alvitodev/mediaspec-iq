@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
 from app import create_app  # noqa: E402
-from core import ml_service, parser  # noqa: E402
+from core import a2ui_chat, ml_service, parser  # noqa: E402
 
 
 class MediaSpecIQTestCase(unittest.TestCase):
@@ -202,6 +202,58 @@ class MediaSpecIQTestCase(unittest.TestCase):
         )
         self.assertEqual(pr.status_code, 200)
         self.assertEqual(len(pr.get_json()["predictions"]), 4)
+
+    def test_a2ui_chat_endpoint_returns_valid_surface(self) -> None:
+        fake_gemini_resp = MagicMock()
+        fake_gemini_resp.status_code = 200
+        fake_gemini_resp.raise_for_status.return_value = None
+        fake_gemini_resp.json.return_value = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {
+                                "text": json.dumps(
+                                    {
+                                        "title": "Bedanya MKV dan MP4",
+                                        "badge": {"label": "Info", "tone": "neutral"},
+                                        "summary": "MKV dan MP4 hanyalah wadah pembungkus video dan suara.",
+                                        "bullets": ["MP4 paling luas didukung TV lama.", "MKV cocok untuk banyak subtitle."],
+                                        "code": 'ffmpeg -i "in.mkv" -c copy "out.mp4"',
+                                        "followups": ["Apakah remux merusak gambar?"],
+                                    }
+                                )
+                            }
+                        ]
+                    }
+                }
+            ],
+            "usageMetadata": {"promptTokenCount": 120, "candidatesTokenCount": 65},
+        }
+
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key-123"}), patch(
+            "core.a2ui_chat.requests.post", return_value=fake_gemini_resp
+        ) as mock_post:
+            res = self.client.post("/api/chat-a2ui", json={"question": "x" * 350})
+            self.assertEqual(res.status_code, 200)
+            body = res.get_json()
+            self.assertIn("messages", body)
+            self.assertEqual(len(body["messages"]), 2)
+            self.assertIn("surfaceUpdate", body["messages"][0])
+            self.assertIn("beginRendering", body["messages"][1])
+            for comp in body["messages"][0]["surfaceUpdate"]["components"]:
+                for ctype in comp["component"]:
+                    self.assertIn(ctype, a2ui_chat.A2UI_CATALOG)
+            sent_text = mock_post.call_args.kwargs["json"]["contents"][-1]["parts"][0]["text"]
+            self.assertLessEqual(len(sent_text), a2ui_chat.MAX_QUESTION_CHARS)
+
+        # Missing API key should fall back gracefully to valid A2UI offline card (200)
+        with patch.dict("os.environ", {"GEMINI_API_KEY": ""}, clear=False), patch("core.a2ui_chat.config.load_env"):
+            fb = self.client.post("/api/chat-a2ui", json={"question": "Kenapa TV bisu?"})
+            self.assertEqual(fb.status_code, 200)
+            fb_body = fb.get_json()
+            self.assertIn("surfaceUpdate", fb_body["messages"][0])
+            self.assertIn("beginRendering", fb_body["messages"][1])
 
 
 if __name__ == "__main__":

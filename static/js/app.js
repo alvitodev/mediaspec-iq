@@ -105,9 +105,9 @@
     if (compactBadge) compactBadge.textContent = `Jaringan: ${netText}`;
 
     const mkChip = (label, res) => {
-      if (!res.supported) return `<span class="status-chip status-fail">${label}: TIDAK DIDUKUNG</span>`;
-      if (res.powerEfficient) return `<span class="status-chip status-pass">${label}: HW DECODE</span>`;
-      return `<span class="status-chip status-warn">${label}: SW DECODE</span>`;
+      if (!res.supported) return `<span class="status-chip status-fail">${label}: Tidak didukung</span>`;
+      if (res.powerEfficient) return `<span class="status-chip status-pass">${label}: HW decode</span>`;
+      return `<span class="status-chip status-warn">${label}: SW decode</span>`;
     };
     codecChipRow.innerHTML = [
       mkChip("H.264", h264),
@@ -115,8 +115,8 @@
       mkChip("VP9", vp9),
       mkChip("AV1", av1),
       hdrSupport
-        ? '<span class="status-chip status-pass">HDR: DIDUKUNG</span>'
-        : '<span class="status-chip status-warn">HDR: SDR ONLY</span>',
+        ? '<span class="status-chip status-pass">HDR: Didukung</span>'
+        : '<span class="status-chip status-warn">HDR: SDR saja</span>',
     ].join("");
   }
 
@@ -309,23 +309,25 @@
       `<span class="status-chip ${ok ? "status-pass" : "status-fail"}">${ok ? yesTxt : noTxt}</span>`;
 
     document.getElementById("tile-video-val").textContent = `${sp.video_codec} ${sp.bit_depth}-bit (${sp.resolution_label}, ${sp.hdr_format || "SDR"})`;
-    document.getElementById("tile-video-chip").innerHTML = chip(ev.checks.video_ok && ev.checks.hdr_ok, "COCOK", !ev.checks.video_ok ? "TIDAK COCOK" : "WARNA PUCAT");
+    document.getElementById("tile-video-chip").innerHTML = chip(ev.checks.video_ok && ev.checks.hdr_ok, "Cocok", !ev.checks.video_ok ? "Tidak cocok" : "Warna pucat");
 
     document.getElementById("tile-audio-val").textContent = `${sp.audio_profile || sp.audio_codec} (${sp.audio_channels || "2.0"})`;
-    document.getElementById("tile-audio-chip").innerHTML = chip(ev.checks.audio_ok, "COCOK", "PERLU UBAH SUARA");
+    document.getElementById("tile-audio-chip").innerHTML = chip(ev.checks.audio_ok, "Cocok", "Perlu ubah suara");
 
     const subText = sp.subtitle_tracks?.length ? sp.subtitle_tracks.join(", ") : sp.subtitle_format;
     document.getElementById("tile-sub-val").textContent = `Sub: ${subText} | .${sp.container}`;
-    document.getElementById("tile-sub-chip").innerHTML = chip(ev.checks.subtitle_ok && ev.checks.container_ok, "AMAN", "PERLU DISESUAIKAN");
+    document.getElementById("tile-sub-chip").innerHTML = chip(ev.checks.subtitle_ok && ev.checks.container_ok, "Aman", "Perlu disesuaikan");
 
     const bwText = ev.video_mbps ? `${ev.video_mbps} Mbps` : "Perkiraan ML";
     document.getElementById("tile-net-val").textContent = `${bwText} (butuh ${ev.required_mbps || "-"} Mbps)`;
     const netChipEl = document.getElementById("tile-net-chip");
     if (!ev.checks.bandwidth_tested) {
-      netChipEl.innerHTML = '<span class="status-chip status-neutral">BELUM DIUJI</span>';
+      netChipEl.innerHTML = '<span class="status-chip status-neutral">Belum diuji</span>';
     } else {
-      netChipEl.innerHTML = chip(ev.checks.bandwidth_ok, "CUKUP", "BERISIKO MACET");
+      netChipEl.innerHTML = chip(ev.checks.bandwidth_ok, "Cukup", "Berisiko macet");
     }
+
+    window.__lastAnalysisContext = `${sp.title} (${sp.resolution_label}, ${sp.video_codec} ${sp.bit_depth}-bit, ${sp.audio_codec}, sub ${sp.subtitle_format}, .${sp.container}) pada ${item.profile}: ${ev.verdict_label} (${ev.compat_score}/100).`;
 
     const issuesUl = document.getElementById("verdict-issues");
     issuesUl.innerHTML = ev.issues.length
@@ -672,17 +674,17 @@
       .then((d) => {
         localChips.innerHTML = [
           `<span class="status-chip status-pass">OS: ${esc(d.os)}</span>`,
-          `<span class="status-chip status-pass">PYTHON: ${esc(d.python_version)}</span>`,
+          `<span class="status-chip status-pass">Python: ${esc(d.python_version)}</span>`,
           d.ffmpeg_installed
-            ? '<span class="status-chip status-pass">FFMPEG: TERPASANG</span>'
-            : '<span class="status-chip status-warn">FFMPEG: TIDAK DITEMUKAN</span>',
+            ? '<span class="status-chip status-pass">ffmpeg: Terpasang</span>'
+            : '<span class="status-chip status-warn">ffmpeg: Tidak ditemukan</span>',
           d.ffprobe_installed
-            ? '<span class="status-chip status-pass">FFPROBE: TERPASANG</span>'
-            : '<span class="status-chip status-warn">FFPROBE: TIDAK DITEMUKAN</span>',
+            ? '<span class="status-chip status-pass">ffprobe: Terpasang</span>'
+            : '<span class="status-chip status-warn">ffprobe: Tidak ditemukan</span>',
         ].join("");
       })
       .catch(() => {
-        localChips.innerHTML = '<span class="status-chip status-fail">GAGAL MEMERIKSA SISTEM LOKAL</span>';
+        localChips.innerHTML = '<span class="status-chip status-fail">Gagal memeriksa sistem lokal</span>';
       });
 
     const filterSel = document.getElementById("history-filter");
@@ -711,7 +713,7 @@
           .map((row) => {
             const cls = row.verdict_code === "DIRECT_PLAY" ? "status-pass" : row.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
             return `<tr>
-              <td>${esc(row.media_title)}</td>
+              <td class="table-title-cell" title="${esc(row.media_title)}">${esc(row.media_title)}</td>
               <td>${esc(row.target_profile)}</td>
               <td class="mono">${esc(row.resolution_label)} / ${esc(row.video_codec)} ${row.bit_depth}-bit / ${esc(row.audio_codec)} / Sub:${esc(row.subtitle_format)}</td>
               <td><span class="status-chip ${cls}">${esc(row.verdict_label)}</span></td>
@@ -725,7 +727,21 @@
 
         document.querySelectorAll(".delete-hist-btn").forEach((b) => {
           b.addEventListener("click", async () => {
+            if (b.getAttribute("data-confirm") !== "1") {
+              b.setAttribute("data-confirm", "1");
+              b.textContent = "Yakin hapus?";
+              b.classList.add("status-fail");
+              setTimeout(() => {
+                if (b.isConnected && b.getAttribute("data-confirm") === "1") {
+                  b.removeAttribute("data-confirm");
+                  b.textContent = "Hapus";
+                  b.classList.remove("status-fail");
+                }
+              }, 3500);
+              return;
+            }
             const id = b.getAttribute("data-id");
+            b.disabled = true;
             await fetch(`/api/history/${id}`, { method: "DELETE" });
             loadHistory();
           });
@@ -740,5 +756,206 @@
     filterSel.addEventListener("change", loadHistory);
     searchInput.addEventListener("input", loadHistory);
     loadHistory();
+  }
+
+  // 6. Empty-State Quick Sample Trigger on Analyzer
+  const emptySampleBtn = document.getElementById("empty-try-sample-btn");
+  if (emptySampleBtn) {
+    emptySampleBtn.addEventListener("click", () => {
+      const manualTab = document.querySelector('.tab-btn[data-mode="manual"]');
+      if (manualTab) manualTab.click();
+      const analyzeButton = document.getElementById("analyze-btn");
+      if (analyzeButton) analyzeButton.click();
+    });
+  }
+
+  // 7. A2UI Declarative Short-Q&A Chatbot Renderer & Controller
+  const chatToggle = document.getElementById("a2ui-chat-toggle");
+  const chatPanel = document.getElementById("a2ui-chat-panel");
+  const chatClose = document.getElementById("a2ui-chat-close");
+  const chatMessages = document.getElementById("a2ui-chat-messages");
+  const chatForm = document.getElementById("a2ui-chat-form");
+  const chatInput = document.getElementById("a2ui-chat-input");
+  const chatSend = document.getElementById("a2ui-chat-send");
+  const chatCounter = document.getElementById("a2ui-char-count");
+
+  const renderA2UISurface = (messages, rawPayload, onAction) => {
+    const surfaceUpdate = messages.find((m) => m.surfaceUpdate)?.surfaceUpdate;
+    const beginRendering = messages.find((m) => m.beginRendering)?.beginRendering;
+    if (!surfaceUpdate || !beginRendering) return null;
+
+    const byId = new Map();
+    for (const item of surfaceUpdate.components || []) {
+      if (item.id && item.component) byId.set(item.id, item.component);
+    }
+
+    const buildNode = (compId) => {
+      const comp = byId.get(compId);
+      if (!comp) return document.createTextNode("");
+
+      if (comp.Card) {
+        const el = document.createElement("div");
+        el.className = "a2ui-card";
+        if (comp.Card.child) el.appendChild(buildNode(comp.Card.child));
+        return el;
+      }
+      if (comp.Column) {
+        const el = document.createElement("div");
+        el.className = "a2ui-col";
+        for (const cid of comp.Column.children || []) el.appendChild(buildNode(cid));
+        return el;
+      }
+      if (comp.Row) {
+        const el = document.createElement("div");
+        el.className = "a2ui-row";
+        for (const cid of comp.Row.children || []) el.appendChild(buildNode(cid));
+        return el;
+      }
+      if (comp.Text) {
+        const hint = comp.Text.usageHint || "body";
+        const el = document.createElement(hint === "h3" ? "h3" : "p");
+        el.className = hint === "h3" ? "a2ui-title" : hint === "bullet" ? "a2ui-bullet" : "a2ui-body";
+        el.textContent = comp.Text.text || "";
+        return el;
+      }
+      if (comp.Badge) {
+        const tone = comp.Badge.tone || "neutral";
+        const cls = tone === "pass" ? "status-pass" : tone === "warn" ? "status-warn" : "status-neutral";
+        const el = document.createElement("span");
+        el.className = `status-chip ${cls}`;
+        el.textContent = comp.Badge.label || "Info";
+        return el;
+      }
+      if (comp.CodeBlock) {
+        const wrap = document.createElement("div");
+        wrap.className = "a2ui-code-wrap";
+        const pre = document.createElement("pre");
+        pre.className = "a2ui-code";
+        pre.textContent = comp.CodeBlock.code || "";
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "a2ui-action-btn";
+        copyBtn.textContent = "Salin perintah";
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(comp.CodeBlock.code || "");
+            copyBtn.textContent = "Tersalin";
+            setTimeout(() => {
+              copyBtn.textContent = "Salin perintah";
+            }, 1500);
+          } catch (_) {}
+        });
+        wrap.appendChild(pre);
+        wrap.appendChild(copyBtn);
+        return wrap;
+      }
+      if (comp.ActionButton) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "a2ui-action-btn";
+        btn.textContent = comp.ActionButton.label || "Tanya lagi";
+        btn.addEventListener("click", () => {
+          const prompt = comp.ActionButton.action?.prompt || comp.ActionButton.label;
+          if (prompt && onAction) onAction(prompt);
+        });
+        return btn;
+      }
+      return document.createTextNode("");
+    };
+
+    const rootEl = buildNode(beginRendering.root || "root");
+    const wireDetails = document.createElement("details");
+    wireDetails.className = "a2ui-wire";
+    const wireSummary = document.createElement("summary");
+    const u = rawPayload?.usage || {};
+    wireSummary.textContent = `Lihat Wire A2UI (${rawPayload?.model || "gemini"}, ${u.prompt_tokens || 0}+${u.output_tokens || 0} tok)`;
+    const wirePre = document.createElement("pre");
+    wirePre.textContent = JSON.stringify(messages, null, 2);
+    wireDetails.appendChild(wireSummary);
+    wireDetails.appendChild(wirePre);
+    rootEl.appendChild(wireDetails);
+    return rootEl;
+  };
+
+  if (chatToggle && chatPanel && chatForm && chatInput && chatMessages) {
+    const chatHistory = [];
+    const setDrawerOpen = (open) => {
+      chatPanel.classList.toggle("hidden", !open);
+      chatToggle.setAttribute("aria-expanded", String(open));
+      if (open) chatInput.focus();
+    };
+
+    chatToggle.addEventListener("click", () => {
+      const isHidden = chatPanel.classList.contains("hidden");
+      setDrawerOpen(isHidden);
+    });
+    if (chatClose) chatClose.addEventListener("click", () => setDrawerOpen(false));
+
+    chatInput.addEventListener("input", () => {
+      if (chatCounter) chatCounter.textContent = `${chatInput.value.length}/280`;
+    });
+
+    const sendChatQuestion = async (qText) => {
+      const q = (qText || "").trim();
+      if (!q) return;
+
+      const userBubble = document.createElement("div");
+      userBubble.className = "a2ui-user-bubble";
+      userBubble.textContent = q;
+      chatMessages.appendChild(userBubble);
+
+      const loadingCard = document.createElement("div");
+      loadingCard.className = "a2ui-card";
+      const skel = document.createElement("div");
+      skel.className = "skeleton-stack";
+      skel.innerHTML = '<div class="skeleton-bar" style="width:50%;"></div><div class="skeleton-bar" style="width:90%;"></div>';
+      loadingCard.appendChild(skel);
+      chatMessages.appendChild(loadingCard);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+
+      chatInput.value = "";
+      if (chatCounter) chatCounter.textContent = "0/280";
+      chatSend.disabled = true;
+
+      try {
+        const resp = await fetch("/api/chat-a2ui", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: q,
+            context: window.__lastAnalysisContext || "",
+            history: chatHistory.slice(-2),
+          }),
+        });
+        const data = await resp.json();
+        loadingCard.remove();
+
+        const surfaceEl = renderA2UISurface(data.messages || [], data, sendChatQuestion);
+        if (surfaceEl) {
+          chatMessages.appendChild(surfaceEl);
+          if (data.summary_text) chatHistory.push({ q, a: data.summary_text });
+        }
+      } catch (err) {
+        loadingCard.remove();
+        const errCard = document.createElement("div");
+        errCard.className = "a2ui-card";
+        errCard.textContent = `Gagal menghubungi asisten: ${err.message}`;
+        chatMessages.appendChild(errCard);
+      } finally {
+        chatSend.disabled = false;
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+    };
+
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendChatQuestion(chatInput.value);
+    });
+
+    document.querySelectorAll(".a2ui-starter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sendChatQuestion(btn.getAttribute("data-q") || btn.textContent);
+      });
+    });
   }
 })();

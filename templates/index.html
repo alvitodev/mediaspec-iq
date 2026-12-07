@@ -202,15 +202,20 @@
 
 <!-- Empty / Loading / Error States (R-27) -->
 <section id="analyzer-state-empty" class="state-box">
-  Siap mengecek. Pilih sumber video di Langkah 1 dan perangkat tujuan di Langkah 2, lalu tekan <strong>Cek Kecocokan</strong>.
+  <p style="margin:0 0 10px;">Siap mengecek. Pilih sumber video di Langkah 1 dan perangkat tujuan di Langkah 2, lalu tekan <strong>Cek Kecocokan</strong>.</p>
+  <button type="button" id="empty-try-sample-btn" class="btn-secondary">Coba Video Contoh</button>
 </section>
-<section id="analyzer-state-loading" class="state-box hidden" aria-live="polite">
-  Sedang membaca info video, mengecek kecocokan perangkat, dan menghitung perkiraan ukuran...
+<section id="analyzer-state-loading" class="state-box hidden" aria-live="polite" aria-label="Sedang memeriksa video">
+  <div class="skeleton-stack">
+    <div class="skeleton-bar" style="width:45%;"></div>
+    <div class="skeleton-bar" style="width:92%;"></div>
+    <div class="skeleton-bar" style="width:74%;"></div>
+  </div>
 </section>
 <section id="analyzer-state-error" class="state-box state-error hidden" role="alert"></section>
 
 <!-- STEP 3: RESULTS -->
-<section id="analyzer-results" class="hidden" aria-live="polite">
+<section id="analyzer-results" class="hidden ms-enter" aria-live="polite">
   <article class="deck">
     <div class="step-header">
       <span class="step-num">3</span>

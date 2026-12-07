@@ -11,10 +11,12 @@ from typing import Any
 import requests
 from flask import Flask, jsonify, render_template, request
 
-from core import compatibility, database, ml_service, parser
+import config
+from core import a2ui_chat, compatibility, database, ml_service, parser
 
 
 def create_app() -> Flask:
+    config.load_env()
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
     database.init_db()
@@ -314,6 +316,12 @@ def create_app() -> Flask:
         if not ok:
             return jsonify({"error": "Data riwayat tidak ditemukan."}), 404
         return jsonify({"deleted": True, "id": audit_id})
+
+    @app.route("/api/chat-a2ui", methods=["POST"])
+    def api_chat_a2ui():
+        payload = request.get_json(silent=True) or {}
+        res, status_code = a2ui_chat.handle_chat_request(payload, client_ip=request.remote_addr or "local")
+        return jsonify(res), status_code
 
     return app
 

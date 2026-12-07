@@ -63,16 +63,20 @@ See **[DESIGN.md](DESIGN.md)** for complete user flowcharts, system architecture
    - **Household Multi-Device Matrix:** Shows Direct Play / Remux / Transcode verdicts across the scanned browser profile plus all 7 stored device profiles at once.
    - **No-Conversion Path:** Suggests players (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, or external `.SRT` subtitles.
    - **File-Fix Path:** Generates the lightest `ffmpeg` command (fast remux `-c copy` + `-tag:v hvc1`, audio-only `-c:v copy -c:a aac`, subtitle stripping `-sn`, and **non-destructive Dual-Audio** keeping the original lossless track plus a compatible `AAC` track).
-5. **ML Lab & Storage Simulator (188 Real Samples Collected; 153 Used for Training):**
-   - **Regression (`RandomForestRegressor`):** **$R^2 = 0.7782$**, MAE = `1030.91 kbps`, RMSE = `1871.63 kbps` for cross-codec file-size estimation with `source_origin` control.
-   - **K-Means Clustering ($K=4$) + 2D PCA:** **Silhouette Score = `0.5939`** for encoding profile segmentation.
+5. **ML Lab & Storage Simulator (408 Modern Samples Collected; 399 Used for Training):**
+   - **Regression (`GradientBoostingRegressor`):** **$R^2 = 0.7153$**, MAE = `2961.12 kbps`, RMSE = `5600.98 kbps` for cross-codec file-size estimation (`H.264`, `HEVC`, `VP9`, and **natively trained `AV1`**) with `source_origin` control.
+   - **K-Means Clustering ($K=4$) + 2D PCA:** **Silhouette Score = `0.5237`** for encoding profile segmentation.
+6. **Quick Q&A Assistant (Gemini + A2UI Protocol) & UI Craft:**
+   - Token-frugal **`gemini-3.5-flash-lite`** assistant rendering declarative **A2UI** cards (`surfaceUpdate` + `beginRendering` over a `Card`/`Column`/`Row`/`Text`/`Badge`/`CodeBlock`/`ActionButton` catalog) with a live Wire JSON inspector.
+   - Polished following `unslop` and `ui-skills.com/playbook` (44px touch targets, non-color status indicators, skeleton loaders, two-step delete confirmation, and plain everyday copy).
 
 ---
 
-## Open Training Dataset (100% Legal: 188 Real Samples, 153 Used for Training)
-The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) with 188 samples collected; 153 are used for training after filtering 35 static color-bar clips (`smptebars`, <500 kbps) from the sweep as outliers, from two real sources:
-1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **118 real samples** of open/public-domain videos with actual duration, resolution, container, and file size.
-2. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **70 samples collected, 35 used** (35 static color-bar clips filtered) probed across `H.264`, `HEVC (8/10-bit)`, `VP9`, and `AAC`/`AC3`/`Opus`/`FLAC` audio.
+## Open Training Dataset (100% Legal: 408 Modern Samples, 399 Used for Training)
+The dataset [data/media_dataset.csv](data/media_dataset.csv) was built by [scripts/build_dataset.py](scripts/build_dataset.py) with `408` modern video samples (`>=480p`, legacy `MPEG4` excluded); `399` clean samples are used for training (`VP9: 137`, `H.264: 103`, `AV1: 81`, `HEVC: 78`) from three real sources:
+1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **48 modern samples** (`>=480p`, `H.264`/`VP9`).
+2. **Wikimedia Commons Public API (`commons.wikimedia.org/w/api.php`):** **160 modern samples** (`VP9`, `AV1`, `H.264`).
+3. **Local `ffmpeg` + `ffprobe` Controlled Encoding Sweep:** **200 samples collected, 191 used** across `480p/720p/1080p/2160p` for `H.264`, `HEVC (8/10-bit)`, `VP9`, and **`AV1` (`libaom-av1`)**.
 
 *(The application never scrapes tracker websites.)*
 
@@ -102,9 +106,9 @@ ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
 ## Roadmap
 
 - [x] 5W+1H concept, research gap analysis, Figma UI, 3-layer flowcharts, and wireframes (`DESIGN.md`)
-- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py`: 188 real samples collected, 153 used for training)
+- [x] Legal multi-source dataset pipeline (`scripts/build_dataset.py`: 408 modern samples collected, 399 used for training)
 - [x] SQLite schema (`device_profiles`, `audit_history`, `media_benchmarks`)
 - [x] Local/JSON `ffprobe` parser (Dolby Vision Profile 5/7 FEL/8.1, HDR10, Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & 3-layer + Household Matrix engine
-- [x] ML training (`RandomForestRegressor` $R^2 = 0.7782$ & `K-Means K=4` Silhouette $= 0.5939$)
-- [x] Guided 3-step Flask UI with SVG icons, Browser Auto-Scan, real Cloudflare Speedtest, & 3-sec clip tester
+- [x] ML training (`GradientBoostingRegressor` $R^2 = 0.7153$ & `K-Means K=4` Silhouette $= 0.5237$, with native `AV1`)
+- [x] Guided 3-step Flask UI with SVG icons, Browser Auto-Scan, real Cloudflare Speedtest, 3-sec clip tester, & Gemini + A2UI Quick-Q&A Assistant
 - [x] Automated test suite (`tests/test_app.py`) & production env guards (`ALLOW_LOCAL_PROBE`, `FLASK_DEBUG`)

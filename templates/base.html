@@ -58,8 +58,52 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p>MediaSpec IQ. Data pelatihan berasal dari arsip video publik Internet Archive dan pengukuran lokal ffmpeg/ffprobe.</p>
+      <p>MediaSpec IQ. Data pelatihan berasal dari arsip video publik Internet Archive, Wikimedia Commons, dan pengukuran lokal ffmpeg/ffprobe.</p>
     </div>
   </footer>
+
+  <!-- A2UI Short-Q&A Floating Chatbot -->
+  <button type="button" id="a2ui-chat-toggle" class="a2ui-fab" aria-expanded="false" aria-controls="a2ui-chat-panel">
+    {{ svg_icon('chat', 18) }}<span>Tanya Cepat</span>
+  </button>
+
+  <aside id="a2ui-chat-panel" class="a2ui-drawer hidden" aria-label="Asisten Tanya Cepat MediaSpec A2UI">
+    <div class="a2ui-drawer-head">
+      <div>
+        <h2 class="a2ui-drawer-title">Asisten MediaSpec (A2UI)</h2>
+        <p class="a2ui-drawer-sub">Gemini 3.5 Flash Lite (hemat token)</p>
+      </div>
+      <button type="button" id="a2ui-chat-close" class="a2ui-close-btn" aria-label="Tutup asisten">&times;</button>
+    </div>
+
+    <div id="a2ui-chat-messages" class="a2ui-messages" aria-live="polite">
+      <div class="a2ui-card">
+        <div class="a2ui-col">
+          <div class="a2ui-row">
+            <h3 class="a2ui-title">Tanya seputar video atau hasil cek</h3>
+            <span class="status-chip status-neutral">Siap</span>
+          </div>
+          <p class="a2ui-body">Jawaban langsung dirender sebagai kartu A2UI ringkas. Pilih contoh cepat di bawah atau ketik pertanyaanmu sendiri.</p>
+          <div class="a2ui-row">
+            <button type="button" class="a2ui-action-btn a2ui-starter-btn" data-q="Kenapa TV gagal putar MKV?">Kenapa TV gagal putar MKV?</button>
+            <button type="button" class="a2ui-action-btn a2ui-starter-btn" data-q="Apa bedanya H.264 dan HEVC?">Bedanya H.264 vs HEVC?</button>
+            <button type="button" class="a2ui-action-btn a2ui-starter-btn" data-q="Jelaskan hasil cek videoku dengan singkat">Jelaskan hasil cek videoku</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <form id="a2ui-chat-form" class="a2ui-form">
+      <label for="a2ui-chat-input" class="sr-only">Pertanyaan singkat</label>
+      <div class="a2ui-input-row">
+        <input type="text" id="a2ui-chat-input" class="text-input" maxlength="280" placeholder="Tanya singkat (maks 280 karakter)..." autocomplete="off">
+        <button type="submit" id="a2ui-chat-send" class="btn-primary">Kirim</button>
+      </div>
+      <div class="a2ui-char-meta">
+        <span>Konteks video terakhir otomatis ikut jika ada</span>
+        <span id="a2ui-char-count" class="mono">0/280</span>
+      </div>
+    </form>
+  </aside>
 </body>
 </html>

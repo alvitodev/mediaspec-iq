@@ -63,16 +63,20 @@ Detail lengkap **Flowchart Alur Pengguna, Arsitektur Sistem, Skema Database, dan
    - **Household Multi-Device Matrix:** Menampilkan status *Direct Play* / *Remux* / *Transcode* di profil hasil scan browser + 7 profil perangkat tersimpan secara bersamaan.
    - **Jalur Tanpa Konversi:** Rekomendasi *player* (`mpv`, `VLC`, `PotPlayer`), HDR tone-mapping, atau pemakaian subtitle `.SRT`.
    - **Jalur Perbaikan File:** Generator perintah `ffmpeg` paling ringan (*remux* `-c copy` + `-tag:v hvc1`, konversi audio `-c:v copy -c:a aac`, strip subtitle `-sn`, serta **Dual-Audio non-destruktif** yang mempertahankan *track lossless* asli sambil menambah *track* `AAC` kompatibel).
-5. **Laboratorium ML & Simulator Storage (188 Sampel Nyata; 153 Dipakai Training):**
-   - **Regresi (`RandomForestRegressor`):** **$R^2 = 0.7782$**, MAE = `1030.91 kbps`, RMSE = `1871.63 kbps` untuk estimasi ukuran wajar lintas *codec* dengan kontrol `source_origin`.
-   - **K-Means Clustering ($K=4$) + PCA 2D:** **Silhouette Score = `0.5939`** untuk pemetaan profil *encoding*.
+5. **Laboratorium ML & Simulator Storage (408 Sampel Nyata; 399 Dipakai Training):**
+   - **Regresi (`GradientBoostingRegressor`):** **$R^2 = 0.7153$**, MAE = `2961.12 kbps`, RMSE = `5600.98 kbps` untuk estimasi ukuran wajar lintas *codec* (`H.264`, `HEVC`, `VP9`, dan **`AV1` terlatih langsung**) dengan kontrol `source_origin`.
+   - **K-Means Clustering ($K=4$) + PCA 2D:** **Silhouette Score = `0.5237`** untuk pemetaan profil *encoding*.
+6. **Asisten Tanya Cepat (Gemini + Protokol A2UI) & UI Craft:**
+   - Widget *chatbot* hemat token berbasis **`gemini-3.5-flash-lite`** yang merespons dalam format deklaratif **A2UI** (`surfaceUpdate` + `beginRendering` dengan katalog `Card`, `Column`, `Row`, `Text`, `Badge`, `CodeBlock`, `ActionButton`) lengkap dengan tombol *"Lihat Wire A2UI"*.
+   - Antarmuka dipoles mengikuti standar `unslop` dan `ui-skills.com/playbook` (target sentuh >=44px, indikator status non-warna, *skeleton loader*, konfirmasi 2 langkah untuk aksi hapus, dan bahasa Indonesia sehari-hari).
 
 ---
 
-## Sumber Dataset Pelatihan (100% Legal: 188 Sampel Nyata, 153 Dipakai Training)
-Dataset [data/media_dataset.csv](data/media_dataset.csv) dibangun secara terbuka oleh [scripts/build_dataset.py](scripts/build_dataset.py) sebanyak 188 sampel terkumpul; 153 dipakai untuk pelatihan setelah 35 klip *color-bar* statis (`smptebars`, <500 kbps) dari *sweep* difilter sebagai *outlier* dari dua sumber nyata:
-1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **118 sampel** video publik terbuka dengan durasi, resolusi, kontainer, dan ukuran berkas aktual.
-2. **Eksperimen *Encoding Sweep* Lokal (`ffmpeg` + `ffprobe`):** **70 sampel terkumpul, 35 dipakai** (35 klip *color-bar* statis difilter) hasil pengukuran langsung lintas `H.264`, `HEVC (8/10-bit)`, `VP9`, dan audio `AAC`/`AC3`/`Opus`/`FLAC`.
+## Sumber Dataset Pelatihan (100% Legal: 408 Sampel Modern, 399 Dipakai Training)
+Dataset [data/media_dataset.csv](data/media_dataset.csv) dibangun secara terbuka oleh [scripts/build_dataset.py](scripts/build_dataset.py) sebanyak `408` sampel video modern (`>=480p`, tanpa `MPEG4` lama); `399` sampel bersih dipakai pelatihan (`VP9: 137`, `H.264: 103`, `AV1: 81`, `HEVC: 78`) dari tiga sumber nyata:
+1. **Internet Archive Public JSON API (`archive.org/metadata/{id}`):** **48 sampel** video modern (`>=480p`, `H.264`/`VP9`).
+2. **Wikimedia Commons Public API (`commons.wikimedia.org/w/api.php`):** **160 sampel** video terbuka modern (`VP9`, `AV1`, `H.264`).
+3. **Eksperimen *Encoding Sweep* Lokal (`ffmpeg` + `ffprobe`):** **200 sampel terkumpul, 191 dipakai** hasil pengukuran langsung lintas `480p/720p/1080p/2160p` untuk `H.264`, `HEVC (8/10-bit)`, `VP9`, dan **`AV1` (`libaom-av1`)**.
 
 *(Aplikasi tidak pernah melakukan scraping ke situs tracker mana pun.)*
 
@@ -94,10 +98,10 @@ mediaspec-iq/
 ├── notebooks/
 │   └── train_models.ipynb        # Notebook pelatihan & evaluasi model ML (tereksekusi)
 ├── data/
-│   ├── media_dataset.csv         # 188 sampel metadata video legal (153 dipakai training setelah filter outlier)
+│   ├── media_dataset.csv         # 408 sampel metadata video modern (399 dipakai training)
 │   └── clustered_benchmarks.csv  # Dataset dengan label kluster & koordinat PCA 2D
 ├── models/
-│   ├── size_estimator.pkl        # Model RandomForestRegressor terlatih
+│   ├── size_estimator.pkl        # Model GradientBoostingRegressor terlatih
 │   ├── encoding_clusters.pkl     # Pipeline StandardScaler + K-Means + PCA
 │   └── model_metrics.json        # Metrik evaluasi nyata (R2, MAE, RMSE, Silhouette)
 ├── templates/                    # Template Jinja2 (_icons.html, base, index, benchmarks, simulator, history)
@@ -151,9 +155,9 @@ ALLOW_LOCAL_PROBE=0 FLASK_DEBUG=0 gunicorn -w 2 -b 0.0.0.0:5000 app:app
 ## Roadmap Pengembangan
 
 - [x] Perumusan konsep 5W+1H, *research gap*, desain Figma, flowchart 3 lapis, & wireframe (`DESIGN.md`)
-- [x] Pipeline pengumpulan dataset legal multi-sumber (`scripts/build_dataset.py`: 188 sampel nyata, 153 dipakai training)
+- [x] Pipeline pengumpulan dataset legal multi-sumber (`scripts/build_dataset.py`: 408 sampel modern, 399 dipakai training)
 - [x] Skema database SQLite (`device_profiles`, `audit_history`, `media_benchmarks`)
 - [x] Parser `ffprobe` lokal/JSON (Dolby Vision Profile 5/7 FEL/8.1, HDR10, Atmos), MediaInfo/`.nfo`, `guessit`/`anitopy` & evaluasi 3 lapis + Household Matrix
-- [x] Pelatihan model ML (`RandomForestRegressor` $R^2 = 0.7782$ & `K-Means K=4` Silhouette $= 0.5939$)
-- [x] Antarmuka Flask 3 langkah dengan ikon SVG, Browser Auto-Scan, Cloudflare Speedtest nyata, & uji klip 3 detik
+- [x] Pelatihan model ML (`GradientBoostingRegressor` $R^2 = 0.7153$ & `K-Means K=4` Silhouette $= 0.5237$, termasuk `AV1` asli)
+- [x] Antarmuka Flask 3 langkah dengan ikon SVG, Browser Auto-Scan, Cloudflare Speedtest nyata, uji klip 3 detik, & Asisten Tanya Cepat Gemini + A2UI
 - [x] Pengujian otomatis (`tests/test_app.py`) & pengamanan mode produksi (`ALLOW_LOCAL_PROBE`, `FLASK_DEBUG`)

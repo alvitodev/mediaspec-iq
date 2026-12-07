@@ -9,7 +9,7 @@
 </section>
 
 <section class="deck" aria-label="Pemeriksaan Lingkungan Lokal">
-  <p class="field-label mono">PEMERIKSAAN KOMPUTER LOKAL</p>
+  <p class="field-label">Pemeriksaan komputer lokal</p>
   <div id="local-check-chips" class="chip-row" aria-live="polite">
     <span class="status-chip status-warn">Memeriksa sistem lokal...</span>
   </div>
@@ -35,8 +35,17 @@
     </div>
   </div>
 
-  <div id="history-loading" class="state-box" aria-live="polite">Memuat riwayat audit dari database SQLite...</div>
-  <div id="history-empty" class="state-box hidden">Belum ada riwayat audit yang cocok. Jalankan pengecekan di halaman Analyzer terlebih dahulu.</div>
+  <div id="history-loading" class="state-box" aria-live="polite" aria-label="Memuat riwayat pengecekan">
+    <div class="skeleton-stack">
+      <div class="skeleton-bar" style="width:42%;"></div>
+      <div class="skeleton-bar" style="width:90%;"></div>
+      <div class="skeleton-bar" style="width:70%;"></div>
+    </div>
+  </div>
+  <div id="history-empty" class="state-box hidden">
+    <p style="margin:0 0 10px;">Belum ada riwayat pengecekan yang cocok.</p>
+    <a href="{{ url_for('index') }}" class="btn-secondary">Buka Cek Video</a>
+  </div>
   <div id="history-error" class="state-box state-error hidden" role="alert"></div>
 
   <div id="history-table-wrap" class="table-wrap hidden">

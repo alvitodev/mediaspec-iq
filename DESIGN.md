@@ -51,9 +51,10 @@ flowchart LR
         IA["Internet Archive JSON API<br/>(364 Sampel Video Publik Legal)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
         Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(48 Sampel: H264/HEVC/VP9)"] --> Merge
         Merge --> CSV["data/media_dataset.csv<br/>(412 Sampel Nyata Terverifikasi)"]
-        IA["Internet Archive JSON API<br/>(118 Sampel Video Publik Legal)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
-        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(70 Sampel: H264/HEVC/VP9)"] --> Merge
-        Merge --> CSV["data/media_dataset.csv<br/>(188 Sampel Nyata; 153 dipakai training setelah filter outlier)"]
+        IA["Internet Archive JSON API<br/>(48 Sampel Video Modern)"] --> Merge["scripts/build_dataset.py<br/>(Normalisasi & Gabung Skema)"]
+        WM["Wikimedia Commons API<br/>(160 Sampel VP9/AV1/H264)"] --> Merge
+        Sweep["Benchmark Lokal ffmpeg/ffprobe<br/>(200 Sampel: H264/HEVC/VP9/AV1)"] --> Merge
+        Merge --> CSV["data/media_dataset.csv<br/>(408 Sampel Modern; 399 dipakai training)"]
         CSV --> NB["notebooks/train_models.ipynb"]
         NB --> Reg["models/size_estimator.pkl<br/>(Regresi Estimasi Ukuran)"]
         NB --> KM["models/encoding_clusters.pkl<br/>(K-Means + PCA 2D)"]
