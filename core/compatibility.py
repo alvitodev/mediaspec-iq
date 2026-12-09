@@ -166,7 +166,7 @@ def evaluate_media(
 
     if not video_ok or not bandwidth_ok:
         verdict_code = "FULL_TRANSCODE"
-        verdict_label = "Tidak Cocok / Berisiko Macet"
+        verdict_label = "Perlu konversi penuh"
         player_tips.append(playback_tip)
         if hdr and not hdr_ok:
             player_tips.append(
@@ -198,7 +198,7 @@ def evaluate_media(
             )
     elif not audio_ok or not container_ok or not subtitle_ok or (hdr and not hdr_ok) or dv7_risk:
         verdict_code = "LIGHT_FIX"
-        verdict_label = "Perlu Penyesuaian Ringan"
+        verdict_label = "Perbaikan ringan"
         if not subtitle_ok or cascade_risk:
             player_tips.append(f"Ganti subtitle {sub_fmt} ke subtitle teks biasa (.SRT) agar video tidak ikut diolah ulang.")
         if not audio_ok or not container_ok:
@@ -243,7 +243,7 @@ def evaluate_media(
         )
     else:
         verdict_code = "DIRECT_PLAY"
-        verdict_label = "Langsung Lancar Diputar"
+        verdict_label = "Putar langsung"
         player_tips.append("File ini sudah cocok sepenuhnya. Tinggal putar langsung tanpa perlu ubah pengaturan apa pun.")
         ffmpeg_cmd = f"# Tidak perlu konversi. File langsung lancar diputar di {profile['name']}."
         ffmpeg_reason = "Tidak perlu diubah. Gambar, suara, dan format file sudah langsung cocok."

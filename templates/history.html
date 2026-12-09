@@ -1,37 +1,39 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
-{% block title %}MediaSpec IQ | Riwayat Audit &amp; Sistem Lokal{% endblock %}
+{% block title %}MediaSpec IQ | Riwayat &amp; Sistem Lokal{% endblock %}
 
 {% block content %}
-<section class="page-header">
-  <h1>Riwayat &amp; Sistem Lokal</h1>
-  <p class="page-subtitle">Periksa ketersediaan ffmpeg dan kelola hasil cek tersimpan.</p>
+<section class="hero-banner">
+  <div>
+    <p class="hero-eyebrow">04 / PERANGKAT LOKAL</p>
+    <h1>Riwayat &amp; Sistem</h1>
+    <p class="hero-sub">Buka hasil cek sebelumnya dan lihat kesiapan alat lokal.</p>
+  </div>
 </section>
 
-<section class="deck" aria-label="Pemeriksaan Lingkungan Lokal">
-  <p class="field-label">Status komputer lokal</p>
-  <div id="local-check-chips" class="chip-row" aria-live="polite">
-    <span class="status-chip status-warn">Memeriksa sistem lokal...</span>
+<section class="deck" aria-label="Kesiapan sistem lokal">
+  <h2 style="margin:0 0 10px; font-size:16px;">Kesiapan sistem lokal</h2>
+  <div id="local-check-grid" class="grid-4" aria-live="polite">
+    <div class="well"><span class="kpi-label">Memeriksa...</span></div>
   </div>
 </section>
 
 <section class="deck">
-  <div class="flex-between" style="margin-bottom:14px;">
-    <h2 style="margin:0; font-size:18px;">Riwayat tersimpan</h2>
-    <div class="flex-row">
-      <div>
-        <label for="history-filter" class="field-label" style="margin:0 0 4px;">Status</label>
-        <select id="history-filter" class="select-input" style="min-width:190px;">
-          <option value="ALL">Semua status</option>
-          <option value="DIRECT_PLAY">Langsung Lancar Diputar</option>
-          <option value="LIGHT_FIX">Perlu Penyesuaian Ringan</option>
-          <option value="FULL_TRANSCODE">Tidak Cocok / Berisiko Macet</option>
-        </select>
-      </div>
-      <div>
-        <label for="history-search" class="field-label" style="margin:0 0 4px;">Cari</label>
-        <input type="text" id="history-search" class="text-input" placeholder="Ketik kata kunci...">
-      </div>
+  <div style="margin-bottom:12px;">
+    <h2 style="margin:0 0 2px; font-size:16.5px;">Pemeriksaan tersimpan</h2>
+    <p class="step-desc" style="margin:0;">Riwayat audit perangkat dan video yang pernah diperiksa.</p>
+  </div>
+
+  <div class="flex-between" style="margin-bottom:12px; gap:10px;">
+    <div style="flex:1 1 260px;">
+      <label for="history-search" class="sr-only">Cari judul video atau codec</label>
+      <input type="text" id="history-search" class="text-input" placeholder="Cari judul video atau codec...">
+    </div>
+    <div id="history-pill-group" class="pill-filter-group" role="group" aria-label="Filter status riwayat">
+      <button type="button" class="pill-filter-btn is-active" data-status="ALL">Semua</button>
+      <button type="button" class="pill-filter-btn" data-status="DIRECT_PLAY">Putar langsung</button>
+      <button type="button" class="pill-filter-btn" data-status="LIGHT_FIX">Perbaikan ringan</button>
+      <button type="button" class="pill-filter-btn" data-status="FULL_TRANSCODE">Perlu konversi penuh</button>
     </div>
   </div>
 
@@ -44,7 +46,7 @@
   </div>
   <div id="history-empty" class="state-box hidden">
     <p style="margin:0 0 10px;">Belum ada riwayat pengecekan yang cocok.</p>
-    <a href="{{ url_for('index') }}" class="btn-secondary">Buka Cek Video</a>
+    <a href="{{ url_for('index') }}" class="btn-secondary btn-mint btn-sm">Buka cek video &rarr;</a>
   </div>
   <div id="history-error" class="state-box state-error hidden" role="alert"></div>
 
@@ -52,8 +54,8 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Sumber / Judul</th>
-          <th>Target Perangkat</th>
+          <th>Video</th>
+          <th>Perangkat</th>
           <th>Spesifikasi</th>
           <th>Status</th>
           <th>Skor</th>
@@ -63,6 +65,10 @@
       </thead>
       <tbody id="history-table-body"></tbody>
     </table>
+  </div>
+
+  <div style="margin-top:12px;">
+    <a href="{{ url_for('index') }}" class="btn-secondary btn-mint btn-sm">Kembali ke cek video &rarr;</a>
   </div>
 </section>
 {% endblock %}

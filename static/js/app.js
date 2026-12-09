@@ -6,8 +6,8 @@
   const applyTheme = (mode) => {
     rootEl.setAttribute("data-theme", mode);
     localStorage.setItem("mediaspec_theme", mode);
-    if (themeBtn && themeLabel) {
-      themeLabel.textContent = mode === "dark" ? "Mode Terang" : "Mode Gelap";
+    if (themeBtn) {
+      if (themeLabel) themeLabel.textContent = mode === "dark" ? "Mode Terang" : "Mode Gelap";
       themeBtn.setAttribute("aria-pressed", mode === "dark" ? "true" : "false");
     }
   };
@@ -298,12 +298,21 @@
     const ml = item.ml;
 
     const cls = ev.verdict_code === "DIRECT_PLAY" ? "status-pass" : ev.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
+    const callout = document.getElementById("verdict-callout-box");
+    if (callout) {
+      callout.classList.remove("is-pass", "is-warn", "is-fail");
+      callout.classList.add(ev.verdict_code === "DIRECT_PLAY" ? "is-pass" : ev.verdict_code === "LIGHT_FIX" ? "is-warn" : "is-fail");
+    }
     document.getElementById("verdict-badge-wrap").innerHTML = `<span class="status-chip ${cls}">${esc(ev.verdict_label)}</span>`;
     document.getElementById("verdict-headline").textContent = `${sp.title} pada ${item.profile}`;
     const plainEl = document.getElementById("verdict-plain-summary");
     if (plainEl) plainEl.textContent = ev.plain_summary || "";
-    document.getElementById("score-text").textContent = `Skor: ${ev.compat_score}/100`;
-    document.getElementById("score-bar-fill").style.width = `${ev.compat_score}%`;
+    document.getElementById("score-text").textContent = `${ev.compat_score}`;
+
+    const quickTipText = document.getElementById("quick-tip-text");
+    if (quickTipText) {
+      quickTipText.textContent = ev.player_tips?.[0] || "Cek opsi perbaikan di bawah untuk solusi tercepat.";
+    }
 
     const chip = (ok, yesTxt, noTxt) =>
       `<span class="status-chip ${ok ? "status-pass" : "status-fail"}">${ok ? yesTxt : noTxt}</span>`;
@@ -328,6 +337,8 @@
     }
 
     window.__lastAnalysisContext = `${sp.title} (${sp.resolution_label}, ${sp.video_codec} ${sp.bit_depth}-bit, ${sp.audio_codec}, sub ${sp.subtitle_format}, .${sp.container}) pada ${item.profile}: ${ev.verdict_label} (${ev.compat_score}/100).`;
+    const ctxDetail = document.getElementById("a2ui-context-detail");
+    if (ctxDetail) ctxDetail.textContent = window.__lastAnalysisContext;
 
     const issuesUl = document.getElementById("verdict-issues");
     issuesUl.innerHTML = ev.issues.length
@@ -370,13 +381,18 @@
   const stateEmpty = document.getElementById("analyzer-state-empty");
   const stateLoading = document.getElementById("analyzer-state-loading");
   const stateError = document.getElementById("analyzer-state-error");
-  const resultsWrap = document.getElementById("analyzer-results");
+  const resultsTop = document.getElementById("analyzer-results-top");
+  const resultsBottom = document.getElementById("analyzer-results-bottom");
+  const checklistCard = document.getElementById("analyzer-checklist-card");
+  const quickNoConvertCard = document.getElementById("quick-no-convert-tip");
 
   if (analyzeBtn) {
     analyzeBtn.addEventListener("click", async () => {
       stateEmpty.classList.add("hidden");
       stateError.classList.add("hidden");
-      resultsWrap.classList.add("hidden");
+      resultsTop.classList.add("hidden");
+      resultsBottom.classList.add("hidden");
+      if (quickNoConvertCard) quickNoConvertCard.classList.add("hidden");
       stateLoading.classList.remove("hidden");
       analyzeBtn.disabled = true;
 
@@ -421,8 +437,7 @@
             .map((row) => {
               const rCls = row.verdict_code === "DIRECT_PLAY" ? "status-pass" : row.verdict_code === "LIGHT_FIX" ? "status-warn" : "status-fail";
               return `<tr>
-                <td>${esc(row.profile_name)}</td>
-                <td>${esc(row.category)}</td>
+                <td style="font-weight:600;">${esc(row.profile_name)}</td>
                 <td><span class="status-chip ${rCls}">${esc(row.verdict_label)}</span></td>
                 <td class="mono">${row.compat_score}</td>
                 <td>${esc(row.main_issue)}</td>
@@ -466,8 +481,10 @@
           batchDeck.classList.add("hidden");
         }
 
-        resultsWrap.classList.remove("hidden");
-        resultsWrap.scrollIntoView({ behavior: "smooth", block: "start" });
+        resultsTop.classList.remove("hidden");
+        resultsBottom.classList.remove("hidden");
+        if (checklistCard) checklistCard.classList.add("hidden");
+        if (quickNoConvertCard) quickNoConvertCard.classList.remove("hidden");
       } catch (err) {
         stateError.textContent = err.message;
         stateError.classList.remove("hidden");
@@ -520,7 +537,7 @@
           if (!groups[lbl]) groups[lbl] = [];
           groups[lbl].push({ x: r.pca_x, y: r.pca_y });
         }
-        const palette = ["#2563EB", "#059669", "#D97706", "#64748B"];
+        const palette = ["#00685a", "#2563eb", "#d97706", "#64748b"];
         const datasets = Object.entries(groups).map(([lbl, pts], i) => ({
           label: lbl,
           data: pts,
@@ -538,9 +555,15 @@
           type: "bar",
           data: {
             labels: Object.keys(dist),
-            datasets: [{ label: "Jumlah Sampel", data: Object.values(dist), backgroundColor: "#2563EB" }],
+            datasets: [{ label: "Jumlah sampel", data: Object.values(dist), backgroundColor: "#00685a", borderRadius: 6, maxBarThickness: 28 }],
           },
-          options: { responsive: true, maintainAspectRatio: false },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true } },
+          },
         });
 
         loading.classList.add("hidden");
@@ -553,11 +576,10 @@
     })();
 
     const estBtn = document.getElementById("run-estimator-btn");
-    const estOut = document.getElementById("estimator-output");
-    if (estBtn && estOut) {
-      estBtn.addEventListener("click", async () => {
+    const estBody = document.getElementById("estimator-table-body");
+    if (estBtn && estBody) {
+      const runEstimator = async () => {
         estBtn.disabled = true;
-        estOut.textContent = "Menghitung estimasi model Regresi...";
         try {
           const resp = await fetch("/api/predict-size", {
             method: "POST",
@@ -570,15 +592,28 @@
             }),
           });
           const data = await resp.json();
-          estOut.textContent = data.predictions
-            .map((p) => `${p.video_codec.padEnd(6)} (${p.bit_depth}-bit) -> ~${p.size_mb} MB  (${p.bitrate_mbps} Mbps)`)
-            .join("\n");
+          estBody.innerHTML = data.predictions
+            .map((p) => {
+              const gb = (p.size_mb / 1024).toFixed(2);
+              return `<tr>
+                <td style="font-weight:600;">${esc(p.video_codec)} (${p.bit_depth}-bit)</td>
+                <td class="mono">${p.bitrate_mbps} Mbps</td>
+                <td class="mono">${gb} GB (${p.size_mb} MB)</td>
+              </tr>`;
+            })
+            .join("");
         } catch (err) {
-          estOut.textContent = `Gagal menghitung: ${err.message}`;
+          estBody.innerHTML = `<tr><td colspan="3" style="color:var(--fail-text);">Gagal menghitung: ${esc(err.message)}</td></tr>`;
         } finally {
           estBtn.disabled = false;
         }
+      };
+
+      estBtn.addEventListener("click", runEstimator);
+      ["est-dur", "est-res", "est-type", "est-audio"].forEach((id) => {
+        document.getElementById(id)?.addEventListener("change", runEstimator);
       });
+      runEstimator();
     }
   }
 
@@ -586,7 +621,7 @@
   const simBtn = document.getElementById("run-sim-btn");
   let simChart = null;
   if (simBtn) {
-    simBtn.addEventListener("click", async () => {
+    const runSimulator = async () => {
       const simEmpty = document.getElementById("sim-empty");
       const simErr = document.getElementById("sim-error");
       const simRes = document.getElementById("sim-results");
@@ -595,8 +630,8 @@
       simBtn.disabled = true;
 
       try {
-        const count = Number(document.getElementById("sim-count").value || 100);
-        const dur = Number(document.getElementById("sim-dur").value || 45);
+        const count = Number(document.getElementById("sim-count").value || 240);
+        const dur = Number(document.getElementById("sim-dur").value || 48);
         const srcCodec = document.getElementById("sim-src-codec").value;
         const dstCodec = document.getElementById("sim-dst-codec").value;
 
@@ -620,37 +655,47 @@
 
         document.getElementById("sim-src-gb").textContent = `${srcGB.toFixed(1)} GB`;
         document.getElementById("sim-dst-gb").textContent = `${dstGB.toFixed(1)} GB`;
-        document.getElementById("sim-save-gb").textContent = `${diffGB >= 0 ? "+" : ""}${diffGB.toFixed(1)} GB (${pct.toFixed(1)}%)`;
+        document.getElementById("sim-save-gb").textContent = `${diffGB >= 0 ? "" : "+"}${Math.abs(diffGB).toFixed(1)} GB`;
+        const srcSub = document.getElementById("sim-src-sub");
+        const dstSub = document.getElementById("sim-dst-sub");
+        const savePct = document.getElementById("sim-save-pct");
+        if (srcSub) srcSub.textContent = `${count} video (${srcCodec})`;
+        if (dstSub) dstSub.textContent = `${count} video (${dstCodec})`;
+        if (savePct) savePct.textContent = diffGB >= 0 ? `${pct.toFixed(1)}% dari ruang awal` : `Lebih besar ${Math.abs(pct).toFixed(1)}%`;
 
+        const compatTitle = document.getElementById("sim-compat-title");
+        if (compatTitle) compatTitle.textContent = `Cek dukungan ${dstCodec}`;
         document.getElementById("sim-tradeoff-note").textContent =
           `Kecepatan data rata-rata berubah dari ${srcRow.bitrate_mbps} Mbps (${srcCodec}) menjadi ${dstRow.bitrate_mbps} Mbps (${dstCodec}). ` +
           (dstCodec === "AV1" || dstCodec === "HEVC"
-            ? "Catatan: pastikan TV atau pemutar videomu mendukung format HEVC/AV1 agar tidak patah-patah."
-            : "Catatan: format H.264 didukung hampir semua perangkat lama maupun baru.");
+            ? `${dstCodec} umum di TV 4K modern, tetapi TV lama dan beberapa browser mungkin perlu konversi.`
+            : "Format H.264 didukung hampir semua perangkat lama maupun baru.");
 
         const ctx = document.getElementById("sim-bar-chart");
         if (simChart) simChart.destroy();
         simChart = new Chart(ctx, {
           type: "bar",
           data: {
-            labels: [`Asal (${srcCodec})`, `Target (${dstCodec})`],
+            labels: [`Saat ini (${srcCodec})`, `Setelah konversi (${dstCodec})`],
             datasets: [
               {
-                label: "Ukuran Total (GB)",
+                label: "Ukuran total (GB)",
                 data: [Number(srcGB.toFixed(1)), Number(dstGB.toFixed(1))],
-                backgroundColor: ["#64748B", "#2563EB"],
-                maxBarThickness: 72,
+                backgroundColor: ["#122d33", "#00685a"],
+                borderRadius: 6,
+                maxBarThickness: 30,
               },
             ],
           },
           options: {
+            indexAxis: "y",
             responsive: true,
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-              y: {
+              x: {
                 beginAtZero: true,
-                title: { display: true, text: "Ukuran Total (GB)" },
+                title: { display: true, text: "GB" },
               },
             },
           },
@@ -662,33 +707,35 @@
       } finally {
         simBtn.disabled = false;
       }
-    });
+    };
+
+    simBtn.addEventListener("click", runSimulator);
+    runSimulator();
   }
 
   // 5. History & Local System Check Page Logic
-  const localChips = document.getElementById("local-check-chips");
+  const localGrid = document.getElementById("local-check-grid");
   const histBody = document.getElementById("history-table-body");
-  if (localChips && histBody) {
+  if (localGrid && histBody) {
     fetch("/api/local-check")
       .then((r) => r.json())
       .then((d) => {
-        localChips.innerHTML = [
-          `<span class="status-chip status-pass">OS: ${esc(d.os)}</span>`,
-          `<span class="status-chip status-pass">Python: ${esc(d.python_version)}</span>`,
-          d.ffmpeg_installed
-            ? '<span class="status-chip status-pass">ffmpeg: Terpasang</span>'
-            : '<span class="status-chip status-warn">ffmpeg: Tidak ditemukan</span>',
-          d.ffprobe_installed
-            ? '<span class="status-chip status-pass">ffprobe: Terpasang</span>'
-            : '<span class="status-chip status-warn">ffprobe: Tidak ditemukan</span>',
+        const box = (k, v, toneClass = "") =>
+          `<div class="well"><p class="kpi-label">${k}</p><p style="margin:0; font-size:14px; font-weight:700; ${toneClass}">${esc(v)}</p></div>`;
+        localGrid.innerHTML = [
+          box("Sistem operasi", d.os),
+          box("Python", d.python_version),
+          box("ffmpeg", d.ffmpeg_installed ? "Tersedia" : "Tidak ditemukan", d.ffmpeg_installed ? "color:var(--pass-text);" : "color:var(--warn-text);"),
+          box("ffprobe", d.ffprobe_installed ? "Tersedia" : "Tidak ditemukan", d.ffprobe_installed ? "color:var(--pass-text);" : "color:var(--warn-text);"),
         ].join("");
       })
       .catch(() => {
-        localChips.innerHTML = '<span class="status-chip status-fail">Gagal memeriksa sistem lokal</span>';
+        localGrid.innerHTML = '<div class="well"><span class="status-chip status-fail">Gagal memeriksa sistem lokal</span></div>';
       });
 
-    const filterSel = document.getElementById("history-filter");
+    let currentStatusFilter = "ALL";
     const searchInput = document.getElementById("history-search");
+    const pillBtns = document.querySelectorAll("#history-pill-group .pill-filter-btn");
     const loadHistory = async () => {
       const loading = document.getElementById("history-loading");
       const empty = document.getElementById("history-empty");
@@ -700,9 +747,8 @@
       wrap.classList.add("hidden");
 
       try {
-        const status = filterSel.value;
         const q = searchInput.value.trim();
-        const resp = await fetch(`/api/history?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`);
+        const resp = await fetch(`/api/history?status=${encodeURIComponent(currentStatusFilter)}&q=${encodeURIComponent(q)}`);
         const data = await resp.json();
         loading.classList.add("hidden");
         if (!data.items.length) {
@@ -719,7 +765,7 @@
               <td><span class="status-chip ${cls}">${esc(row.verdict_label)}</span></td>
               <td class="mono">${row.compat_score}</td>
               <td class="mono">${esc(row.created_at)}</td>
-              <td><button type="button" class="btn-secondary delete-hist-btn" data-id="${row.id}">Hapus</button></td>
+              <td><button type="button" class="btn-secondary btn-sm delete-hist-btn" data-id="${row.id}">Hapus</button></td>
             </tr>`;
           })
           .join("");
@@ -753,7 +799,14 @@
       }
     };
 
-    filterSel.addEventListener("change", loadHistory);
+    pillBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pillBtns.forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        currentStatusFilter = btn.getAttribute("data-status") || "ALL";
+        loadHistory();
+      });
+    });
     searchInput.addEventListener("input", loadHistory);
     loadHistory();
   }
@@ -908,6 +961,19 @@
     };
 
     const starterRow = document.getElementById("a2ui-starter-row");
+    const ctxTitleEl = document.getElementById("a2ui-context-title");
+    const ctxDetailEl = document.getElementById("a2ui-context-detail");
+    const pageLabels = {
+      analyzer: ["Cek video", "Belum ada video yang dicek"],
+      benchmarks: ["Lab ML & Data", "399 sampel latih dan kalkulator ukuran"],
+      simulator: ["Simulasi penyimpanan", "Hitung hemat ruang migrasi codec"],
+      history: ["Riwayat & Sistem", "Pemeriksaan ffmpeg dan riwayat lokal"],
+    };
+    if (ctxTitleEl && ctxDetailEl && !window.__lastAnalysisContext) {
+      const [pt, pd] = pageLabels[activePage] || pageLabels.analyzer;
+      ctxTitleEl.textContent = pt;
+      ctxDetailEl.textContent = pd;
+    }
     const chatHistory = [];
     const setDrawerOpen = (open) => {
       chatPanel.classList.toggle("hidden", !open);

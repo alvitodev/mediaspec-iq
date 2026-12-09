@@ -1,94 +1,109 @@
 {% extends "base.html" %}
 {% from "_icons.html" import svg_icon %}
-{% block title %}MediaSpec IQ | Simulator Storage &amp; Migrasi{% endblock %}
+{% block title %}MediaSpec IQ | Simulasi Penyimpanan{% endblock %}
 
 {% block content %}
-<section class="page-header">
-  <h1>Simulator Penyimpanan</h1>
-  <p class="page-subtitle">Hitung penghematan ruang saat mengubah format koleksi video.</p>
-</section>
-
-<section class="deck">
-  <div class="grid-4">
-    <div>
-      <label for="sim-count" class="field-label">Jumlah video</label>
-      <input type="number" id="sim-count" class="text-input" value="100" min="1">
-    </div>
-    <div>
-      <label for="sim-dur" class="field-label">Durasi rata-rata (menit)</label>
-      <input type="number" id="sim-dur" class="text-input" value="45" min="1">
-    </div>
-    <div>
-      <label for="sim-res" class="field-label">Resolusi</label>
-      <select id="sim-res" class="select-input">
-        <option value="2160p">2160p (4K)</option>
-        <option value="1080p" selected>1080p</option>
-        <option value="720p">720p</option>
-      </select>
-    </div>
-    <div>
-      <label for="sim-type" class="field-label">Jenis video</label>
-      <select id="sim-type" class="select-input">
-        <option value="Live-Action">Live-Action</option>
-        <option value="Animation">Animation</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="grid-2" style="margin-top:14px;">
-    <div>
-      <label for="sim-src-codec" class="field-label">Format asal</label>
-      <select id="sim-src-codec" class="select-input">
-        <option value="H.264" selected>H.264 (AVC)</option>
-        <option value="HEVC">HEVC (H.265)</option>
-        <option value="VP9">VP9</option>
-      </select>
-    </div>
-    <div>
-      <label for="sim-dst-codec" class="field-label">Format tujuan</label>
-      <select id="sim-dst-codec" class="select-input">
-        <option value="HEVC" selected>HEVC (H.265 10-bit)</option>
-        <option value="AV1">AV1 (10-bit)</option>
-        <option value="VP9">VP9</option>
-        <option value="H.264">H.264 (AVC)</option>
-      </select>
-    </div>
-  </div>
-
-  <div style="margin-top:16px;">
-    <button type="button" id="run-sim-btn" class="btn-primary">
-      {{ svg_icon('drive', 17) }}<span>Hitung</span>
-    </button>
+<section class="hero-banner">
+  <div>
+    <p class="hero-eyebrow">03 / PERENCANAAN</p>
+    <h1>Simulasi penyimpanan</h1>
+    <p class="hero-sub">Perkirakan ruang yang bisa dihemat sebelum konversi seluruh koleksi.</p>
   </div>
 </section>
 
-<section id="sim-empty" class="state-box">
-  Atur parameter koleksi di atas lalu klik <strong>Hitung</strong>.
-</section>
-<section id="sim-error" class="state-box state-error hidden" role="alert"></section>
+<div class="sim-split">
+  <!-- LEFT FORM -->
+  <section class="deck" style="margin-bottom:0;">
+    <h2 style="margin:0 0 4px; font-size:16.5px;">Koleksi video</h2>
+    <p class="step-desc">Gunakan rata-rata dari koleksi yang ingin dikonversi.</p>
 
-<section id="sim-results" class="hidden" aria-live="polite">
-  <div class="grid-3">
-    <article class="deck">
-      <p class="kpi-label">Total Ukuran Asal</p>
-      <p id="sim-src-gb" class="kpi-value">0 GB</p>
-    </article>
-    <article class="deck">
-      <p class="kpi-label">Total Ukuran Target</p>
-      <p id="sim-dst-gb" class="kpi-value">0 GB</p>
-    </article>
-    <article class="deck">
-      <p class="kpi-label">Perkiraan Penghematan</p>
-      <p id="sim-save-gb" class="kpi-value">0 GB</p>
-    </article>
-  </div>
-
-  <article class="deck">
-    <h2 style="margin:0 0 10px; font-size:16px;">Perbandingan Total Ukuran Penyimpanan (GB)</h2>
-    <div class="chart-box">
-      <canvas id="sim-bar-chart"></canvas>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <label for="sim-count" class="field-label">Jumlah video</label>
+        <input type="number" id="sim-count" class="text-input" value="240" min="1">
+      </div>
+      <div>
+        <label for="sim-dur" class="field-label">Durasi rata-rata (menit)</label>
+        <input type="number" id="sim-dur" class="text-input" value="48" min="1">
+      </div>
+      <div>
+        <label for="sim-res" class="field-label">Resolusi</label>
+        <select id="sim-res" class="select-input">
+          <option value="2160p">2160p (4K)</option>
+          <option value="1080p" selected>1080p</option>
+          <option value="720p">720p</option>
+        </select>
+      </div>
+      <div>
+        <label for="sim-type" class="field-label">Jenis video</label>
+        <select id="sim-type" class="select-input">
+          <option value="Live-Action">Rekaman nyata (Live-Action)</option>
+          <option value="Animation">Animasi</option>
+        </select>
+      </div>
+      <div>
+        <label for="sim-src-codec" class="field-label">Codec saat ini</label>
+        <select id="sim-src-codec" class="select-input">
+          <option value="H.264" selected>H.264 (AVC)</option>
+          <option value="HEVC">HEVC (H.265)</option>
+          <option value="VP9">VP9</option>
+        </select>
+      </div>
+      <div>
+        <label for="sim-dst-codec" class="field-label">Codec tujuan</label>
+        <select id="sim-dst-codec" class="select-input">
+          <option value="HEVC" selected>HEVC (H.265 10-bit)</option>
+          <option value="AV1">AV1 (10-bit)</option>
+          <option value="VP9">VP9</option>
+          <option value="H.264">H.264 (AVC)</option>
+        </select>
+      </div>
+      <button type="button" id="run-sim-btn" class="btn-primary" style="margin-top:4px;">
+        <span>Jalankan simulasi &rarr;</span>
+      </button>
     </div>
-    <p id="sim-tradeoff-note" class="oled-box" style="margin-top:14px;"></p>
-  </article>
-</section>
+  </section>
+
+  <!-- RIGHT RESULTS -->
+  <div>
+    <section id="sim-empty" class="state-box">
+      Atur parameter koleksi di sebelah kiri lalu klik <strong>Jalankan simulasi</strong>.
+    </section>
+    <section id="sim-error" class="state-box state-error hidden" role="alert"></section>
+
+    <section id="sim-results" class="hidden ms-enter" aria-live="polite">
+      <div class="grid-3" style="margin-bottom:14px;">
+        <article class="deck" style="margin-bottom:0;">
+          <p class="kpi-label">Saat ini</p>
+          <p id="sim-src-gb" class="kpi-value">0 GB</p>
+          <p id="sim-src-sub" class="kpi-sub">-</p>
+        </article>
+        <article class="deck" style="margin-bottom:0;">
+          <p class="kpi-label">Setelah konversi</p>
+          <p id="sim-dst-gb" class="kpi-value">0 GB</p>
+          <p id="sim-dst-sub" class="kpi-sub">-</p>
+        </article>
+        <article class="deck deck-mint" style="margin-bottom:0;">
+          <p class="kpi-label" style="color:var(--accent);">Ruang dihemat</p>
+          <p id="sim-save-gb" class="kpi-value" style="color:var(--accent);">0 GB</p>
+          <p id="sim-save-pct" class="kpi-sub">-</p>
+        </article>
+      </div>
+
+      <article class="deck">
+        <h2 style="margin:0 0 2px; font-size:16px;">Sebelum dan sesudah</h2>
+        <p class="step-desc" style="margin-bottom:10px;">Perkiraan ruang total (GB)</p>
+        <div class="chart-box" style="height:170px;">
+          <canvas id="sim-bar-chart"></canvas>
+        </div>
+      </article>
+
+      <article class="deck" style="background-color:var(--warn-bg); border-color:rgba(146, 64, 14, 0.25);">
+        <h3 id="sim-compat-title" style="margin:0 0 4px; font-size:15px; color:var(--warn-text);">Catatan kompatibilitas</h3>
+        <p id="sim-tradeoff-note" style="margin:0 0 12px; font-size:13px; color:var(--warn-text);"></p>
+        <a href="{{ url_for('index') }}" class="btn-secondary btn-sm">Buka cek video &rarr;</a>
+      </article>
+    </section>
+  </div>
+</div>
 {% endblock %}
